@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=3';
+} from './comparison.js?v=4';
 import {
   clearHistory,
   deleteAccount,
@@ -16,20 +16,18 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=3';
+} from './database.js?v=4';
 import {
   ApiError,
   DEFAULT_API_BASE,
   checkApiStatus,
   clearApiBaseUrl,
   getApiBaseUrl,
-  hasExplicitApiBase,
-  normalizeManualEntry,
   scanAccount,
   setApiBaseUrl,
   validateUsername,
-} from './instagram-api.js?v=3';
-import { destroyChart, renderFollowersChart } from './charts.js?v=3';
+} from './instagram-api.js?v=4';
+import { destroyChart, renderFollowersChart } from './charts.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -42,11 +40,6 @@ const el = {
   scanButtonLabel: $('scanButtonLabel'),
   formError: $('formError'),
   scanStatus: $('scanStatus'),
-  manualPanel: $('manualPanel'),
-  manualForm: $('manualForm'),
-  manualUsername: $('manualUsername'),
-  manualFollowers: $('manualFollowers'),
-  manualFollowing: $('manualFollowing'),
   scanResult: $('scanResult'),
   overviewCards: $('overviewCards'),
   overviewMeta: $('overviewMeta'),
@@ -282,6 +275,8 @@ function renderScanResult(saved, comparison, result) {
   notes.push('Changes are numerical differences only, not a list of new followers.');
   if (result.source === 'own-account') {
     notes.push('Source: your connected professional account.');
+  } else if (result.source === 'oomol') {
+    notes.push('Source: live public profile lookup.');
   } else if (!isManual) {
     notes.push('Source: Meta Business Discovery public fields.');
   }
@@ -419,16 +414,6 @@ function apiErrorMessage(error) {
   return `${message}${hint}`;
 }
 
-function openManualEntry(username) {
-  el.manualPanel.open = true;
-  el.manualUsername.value = username || '';
-  el.manualFollowers.value = '';
-  el.manualFollowing.value = '';
-  el.manualFollowers.focus();
-  el.manualPanel.scrollIntoView?.({ block: 'center' });
-  showToast('Enter the numbers shown on the Instagram profile. No API needed.');
-}
-
 async function persistScan(result) {
   const previousScans = await getScansForAccount(result.username);
   const saved = await saveScan(result);
@@ -436,7 +421,7 @@ async function persistScan(result) {
 
   await refreshData();
   renderScanResult(saved, comparison, result);
-  showToast(`Saved entry for @${saved.username}`);
+  showToast(`Saved scan for @${saved.username}`);
   el.usernameInput.value = '';
 
   if (el.accountView.hidden === false) {
@@ -461,15 +446,8 @@ async function runScan(input) {
   }
 
   clearFormError();
-
-  // No backend configured: use the honest manual flow instead of an API error.
-  if (state.api?.configured !== true) {
-    openManualEntry(validation.username);
-    return;
-  }
-
   state.scanController = new AbortController();
-  setBusy(true, `Contacting the official Meta API for @${validation.username}…`);
+  setBusy(true, `Looking up @${validation.username}…`);
 
   try {
     const result = await scanAccount(validation.username, state.scanController.signal);
@@ -483,25 +461,6 @@ async function runScan(input) {
     }
   } finally {
     state.scanController = null;
-    setBusy(false);
-  }
-}
-
-async function submitManualEntry() {
-  if (state.busy) return;
-  try {
-    const result = normalizeManualEntry({
-      username: el.manualUsername.value,
-      followers: el.manualFollowers.value,
-      following: el.manualFollowing.value,
-    });
-    setBusy(true, 'Saving entry…');
-    await persistScan(result);
-    el.manualFollowers.value = '';
-    el.manualFollowing.value = '';
-  } catch (error) {
-    showToast(error?.message || 'Could not save the entry.', true);
-  } finally {
     setBusy(false);
   }
 }
@@ -616,32 +575,18 @@ function initTheme() {
 }
 
 async function refreshApiStatus() {
-  // Most visitors will never configure a backend. Do not contact a static
-  // URL or show an API error in that case — manual tracking just works.
-  const status = hasExplicitApiBase()
-    ? await checkApiStatus()
-    : {
-        ok: false,
-        configured: false,
-        provider: 'Meta Instagram API',
-        message: 'No API connected here.',
-        code: 'NO_BACKEND',
-        optional: true,
-      };
-
+  const status = await checkApiStatus();
   state.api = status;
   const ready = Boolean(status.ok && status.configured);
   el.apiBanner.hidden = ready;
   if (!ready) {
-    el.apiBannerText.textContent = status.optional
-      ? 'No API connected. Enter the numbers you see on Instagram below, or connect a backend for one-tap scans.'
-      : (!status.ok && status.configured
-        ? `Backend unreachable: ${status.message}`
-        : (status.message || 'Connect a Cloudflare Worker that holds the Meta API token.'));
+    el.apiBannerText.textContent = !status.ok
+      ? `The lookup service is unreachable: ${status.message || 'Try again in a moment.'}`
+      : (status.message || 'The lookup service is not configured yet.');
   }
   el.apiSettingsBtn.title = ready
-    ? `API connected (${status.provider})`
-    : 'API settings (optional)';
+    ? `Lookup connected (${status.provider})`
+    : 'Lookup settings';
 }
 
 function openApiDialog() {
@@ -662,11 +607,6 @@ function bindEvents() {
   el.scanForm.addEventListener('submit', (event) => {
     event.preventDefault();
     runScan(el.usernameInput.value);
-  });
-
-  el.manualForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    submitManualEntry();
   });
 
   document.addEventListener('click', (event) => {

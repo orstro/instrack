@@ -117,3 +117,89 @@ test('invalid usernames are rejected before any API call', async () => {
   assert.equal(response.status, 400);
   assert.equal(body.code, 'INVALID_USERNAME');
 });
+
+const oomolEnv = { OOMOL_API_KEY: 'api-test-secret', ALLOWED_ORIGIN: '*' };
+
+function mockOomol(handler) {
+  globalThis.fetch = async (url, init) => {
+    assert.match(String(url), /connector\.oomol\.com\/v1\/actions\/unifapi\.get_instagram_user/);
+    assert.equal(init?.method, 'POST');
+    assert.equal(init?.headers?.Authorization, 'Bearer api-test-secret');
+    const input = JSON.parse(init.body).input;
+    return new Response(JSON.stringify(handler(input)), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+}
+
+test('health reports OOMOL as the active provider', async () => {
+  const { response, body } = await get('/health', oomolEnv);
+  assert.equal(response.status, 200);
+  assert.equal(body.configured, true);
+  assert.equal(body.provider, 'OOMOL Connector');
+  assert.equal(JSON.stringify(body).includes('api-test-secret'), false);
+});
+
+test('OOMOL scan maps public profile fields without inventing statistics', async () => {
+  mockOomol((input) => ({
+    success: true,
+    data: {
+      request_id: 'req_test',
+      data: {
+        id: input.username,
+        username: input.username,
+        full_name: 'Example Account',
+        profile_pic_url: 'https://example.com/avatar.jpg',
+        follower_count: 12451,
+        following_count: 842,
+        media_count: 95,
+      },
+      billing: { credits_charged: 3 },
+    },
+  }));
+
+  const { response, body } = await get('/scan?username=%40example', oomolEnv);
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.source, 'oomol');
+  assert.equal(body.displayName, 'Example Account');
+  assert.equal(body.followers, 12451);
+  assert.equal(body.following, 842);
+  assert.equal(body.mediaCount, 95);
+  assert.equal(body.profilePictureUrl, 'https://example.com/avatar.jpg');
+});
+
+test('OOMOL scan leaves missing counts unknown and explains why', async () => {
+  mockOomol(() => ({
+    success: true,
+    data: {
+      username: 'example',
+      follower_count: 500,
+      following_count: null,
+      media_count: null,
+      profile_pic_url: null,
+    },
+  }));
+
+  const { response, body } = await get('/scan?username=example', oomolEnv);
+  assert.equal(response.status, 200);
+  assert.equal(body.followers, 500);
+  assert.equal(body.following, null);
+  assert.equal(body.mediaCount, null);
+  assert.match(body.unavailable.following, /did not return/i);
+  assert.match(body.unavailable.profilePicture, /did not return/i);
+});
+
+test('OOMOL errors are mapped and secrets are redacted', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: false,
+    error: { code: 'rate_limited', message: 'Too many requests with api-test-secret' },
+  }), { status: 429, headers: { 'Content-Type': 'application/json' } });
+
+  const { response, body } = await get('/scan?username=example', oomolEnv);
+  assert.equal(response.status, 429);
+  assert.equal(body.code, 'RATE_LIMITED');
+  assert.equal(JSON.stringify(body).includes('api-test-secret'), false);
+  assert.match(body.message, /redacted/i);
+});

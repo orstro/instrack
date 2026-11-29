@@ -1,7 +1,10 @@
 # Copy this file to wrangler.toml inside the api/ folder, then run:
+#   npx wrangler secret put OOMOL_API_KEY
+#   npx wrangler deploy
+#
+# Optional Meta fallback instead of / in addition to OOMOL:
 #   npx wrangler secret put META_ACCESS_TOKEN
 #   npx wrangler secret put IG_USER_ID
-#   npx wrangler deploy
 
 name = "instrack-api"
 main = "worker.js"
@@ -12,7 +15,8 @@ compatibility_date = "2026-11-01"
 # list for several origins. "*" allows any origin (default).
 ALLOWED_ORIGIN = "*"
 
-# Optional. Defaults to v27.0.
+# Optional. Defaults to v27.0. Only used by the Meta fallback.
 # API_VERSION = "v27.0"
 
-# NEVER put META_ACCESS_TOKEN or IG_USER_ID in this file. They are secrets.
+# NEVER put OOMOL_API_KEY, META_ACCESS_TOKEN or IG_USER_ID in this file.
+# They are secrets.

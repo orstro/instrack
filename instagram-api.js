@@ -4,7 +4,7 @@
  * Nothing in this file contains credentials or generates sample statistics.
  */
 
-export const DEFAULT_API_BASE = '/api';
+export const DEFAULT_API_BASE = 'https://instrack-api.candle-hyphen.workers.dev';
 const STORAGE_KEY = 'instrack.apiBaseUrl';
 const REQUEST_TIMEOUT_MS = 20000;
 const USERNAME_RE = /^[a-z0-9._]+$/i;
@@ -90,14 +90,10 @@ export function getApiBaseUrl() {
   }
 }
 
-/** True only when someone has explicitly configured a backend URL. */
+/** True when the active backend is a real API URL (including the default Worker). */
 export function hasExplicitApiBase() {
-  try {
-    const stored = browserStorage()?.getItem(STORAGE_KEY);
-    return Boolean(stored && stored.trim() && !/github\.io/i.test(stored));
-  } catch {
-    return false;
-  }
+  const base = getApiBaseUrl();
+  return /^https?:\/\//i.test(base) && !/github\.io/i.test(base);
 }
 
 export function setApiBaseUrl(value) {
@@ -281,8 +277,8 @@ export function normalizeScanResponse(payload, requestedUsername) {
   if (followers === null) {
     throw new ApiError(
       'STAT_UNAVAILABLE',
-      'The official API did not return a follower count for this account.',
-      'No statistics were saved. Only supported professional accounts expose follower counts.',
+      'The lookup did not return a follower count for this account.',
+      'No statistics were saved.',
     );
   }
 
@@ -297,7 +293,9 @@ export function normalizeScanResponse(payload, requestedUsername) {
     followers,
     following: asCount(payload.following),
     mediaCount: asCount(payload.mediaCount),
-    source: payload.source === 'own-account' ? 'own-account' : 'business-discovery',
+    source: ['own-account', 'oomol', 'manual', 'business-discovery'].includes(payload.source)
+      ? payload.source
+      : 'business-discovery',
     retrievedAt: typeof payload.retrievedAt === 'string' ? payload.retrievedAt : null,
     unavailable: {
       following: typeof unavailable.following === 'string' ? unavailable.following : '',

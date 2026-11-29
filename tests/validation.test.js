@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ApiError,
+  DEFAULT_API_BASE,
   checkApiStatus,
   getApiBaseUrl,
   hasExplicitApiBase,
@@ -48,7 +49,7 @@ test('a saved GitHub Pages URL is discarded on load', () => {
     },
   };
   try {
-    assert.equal(getApiBaseUrl(), '/api');
+    assert.equal(getApiBaseUrl(), DEFAULT_API_BASE);
     assert.equal(removed, true);
   } finally {
     globalThis.window = originalWindow;
@@ -89,16 +90,18 @@ test('manual entry leaves blank statistics unknown and rejects bad counts', () =
   assert.throws(() => normalizeManualEntry({ username: 'bad name', followers: '5' }), /letters/i);
 });
 
-test('explicit backend URL detection ignores the website address', () => {
+test('the default backend is a real API URL and website addresses are ignored', () => {
   const originalWindow = globalThis.window;
   let stored = null;
   globalThis.window = { localStorage: { getItem: () => stored } };
   try {
-    assert.equal(hasExplicitApiBase(), false);
+    assert.equal(getApiBaseUrl(), DEFAULT_API_BASE);
+    assert.equal(hasExplicitApiBase(), true);
     stored = 'https://worker.example.com';
     assert.equal(hasExplicitApiBase(), true);
     stored = 'https://orstro.github.io/instrack/';
-    assert.equal(hasExplicitApiBase(), false);
+    assert.equal(getApiBaseUrl(), DEFAULT_API_BASE);
+    assert.equal(hasExplicitApiBase(), true);
   } finally {
     globalThis.window = originalWindow;
   }

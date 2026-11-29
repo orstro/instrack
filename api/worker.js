@@ -1,18 +1,21 @@
 /**
  * InstaTrack API — Cloudflare Worker (ES module).
  *
- * Holds the Meta access token and calls the official Instagram Graph API.
- * The static frontend never sees credentials. No private/unofficial endpoints
- * are used, and no statistics are invented.
+ * Holds the lookup credentials and calls an authorized backend provider.
+ * The static frontend never sees credentials. No statistics are invented.
  *
- * Required secrets:
- *   META_ACCESS_TOKEN  - User access token with Instagram API permissions
+ * Primary provider (public one-click lookups):
+ *   OOMOL_API_KEY      - OOMOL Connector personal key, stored only as a Worker secret
+ * Fallback provider (optional):
+ *   META_ACCESS_TOKEN  - Meta User access token with Instagram API permissions
  *   IG_USER_ID         - The app user's authorized Instagram professional account ID
  * Optional:
  *   ALLOWED_ORIGIN     - Comma separated origins, or * for any (default *)
  *   API_VERSION        - Graph API version (default v27.0)
  */
 
+const OOMOL_ACTION_BASE = 'https://connector.oomol.com/v1/actions/';
+const OOMOL_ACTION = 'unifapi.get_instagram_user';
 const DEFAULT_API_VERSION = 'v27.0';
 const USERNAME_RE = /^[a-z0-9._]+$/i;
 const RATE_WINDOW_MS = 60_000;
@@ -105,8 +108,65 @@ function enforceRateLimit(request) {
 }
 
 function redact(message, token) {
-  const text = String(message || 'The Meta API request failed.');
+  const text = String(message || 'The API request failed.');
   return token ? text.split(token).join('[redacted]') : text;
+}
+
+function mapOomolError(envelope, status, env) {
+  const error = envelope?.error || {};
+  const code = error.code || envelope?.code || '';
+  const rawMessage = error.message || envelope?.message || 'The OOMOL lookup failed.';
+  const message = redact(rawMessage, env.OOMOL_API_KEY);
+  const text = `${code} ${message}`.toLowerCase();
+
+  if (/rate.?limit|rate_limited|quota/i.test(text)) {
+    return new ApiFault('RATE_LIMITED', message, 'Wait a moment or try again later.', 429);
+  }
+  if (/credential|auth|unauthor|forbidden|scope_missing/i.test(text) || status === 401 || status === 403) {
+    return new ApiFault('AUTH_ERROR', message, 'The OOMOL key needs to be renewed in Worker secrets.', 401);
+  }
+  if (/not found|profile_not_found|unsupported|app_not_found|provider_not_configured/i.test(text)) {
+    return new ApiFault(
+      'UNSUPPORTED_ACCOUNT',
+      `No public Instagram profile was returned for @${envelope?.username || 'this username'}.`,
+      'Check the username. Private and age-restricted profiles are not available.',
+      404,
+    );
+  }
+  if (/invalid_input|invalid_request/i.test(text)) {
+    return new ApiFault('INVALID_USERNAME', message, 'Use a valid Instagram username.', 400);
+  }
+  return new ApiFault('API_ERROR', message, '', 502);
+}
+
+async function oomolRequest(action, input, env) {
+  const url = `${OOMOL_ACTION_BASE}${encodeURIComponent(action)}`;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.OOMOL_API_KEY}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ input }),
+      cf: { cacheTtl: 0 },
+    });
+  } catch {
+    throw new ApiFault('API_ERROR', 'Could not reach the OOMOL Connector gateway.', '', 502);
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ApiFault('API_ERROR', 'The OOMOL Connector returned an invalid response.', '', 502);
+  }
+
+  if (!response.ok || payload?.success === false) throw mapOomolError(payload, response.status, env);
+  return payload?.data || {};
 }
 
 function mapGraphError(payload, env) {
@@ -179,7 +239,7 @@ async function optionalGraphRequest(query, env) {
   }
 }
 
-async function handleScan(url, request, env, corsHeaders) {
+async function handleMetaScan(url, request, env, corsHeaders) {
   const validation = validateUsername(url.searchParams.get('username'));
   if (!validation.ok) {
     throw new ApiFault('INVALID_USERNAME', validation.error, 'Use letters, numbers, periods and underscores.', 400);
@@ -283,6 +343,66 @@ async function handleScan(url, request, env, corsHeaders) {
   return json(result, 200, corsHeaders);
 }
 
+async function handleOomolScan(username, request, env, corsHeaders) {
+  if (!env.OOMOL_API_KEY) {
+    throw new ApiFault(
+      'API_NOT_CONFIGURED',
+      'The tracking backend is not configured.',
+      'Set OOMOL_API_KEY as a Worker secret.',
+      503,
+    );
+  }
+
+  enforceRateLimit(request);
+
+  const payload = await oomolRequest(OOMOL_ACTION, { username }, env);
+  // Connector actions may wrap their real output in a nested `data` object.
+  const data = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+  const unavailable = {};
+
+  const result = {
+    ok: true,
+    username: cleanUsername(data.username) || username,
+    displayName: typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null,
+    profilePictureUrl: profileUrl(data.profile_pic_url),
+    followers: count(data.follower_count),
+    following: count(data.following_count),
+    mediaCount: count(data.media_count),
+    source: 'oomol',
+    retrievedAt: new Date().toISOString(),
+    unavailable,
+  };
+
+  if (result.followers === null) {
+    throw new ApiFault(
+      'STAT_UNAVAILABLE',
+      'The lookup did not return a follower count for this account.',
+      'No statistics were saved.',
+      502,
+    );
+  }
+  if (result.following === null) {
+    unavailable.following = 'The lookup did not return a following count for this profile.';
+  }
+  if (!result.profilePictureUrl) {
+    unavailable.profilePicture = 'The lookup did not return a profile picture for this profile.';
+  }
+
+  return json(result, 200, corsHeaders);
+}
+
+async function handleScan(url, request, env, corsHeaders) {
+  const validation = validateUsername(url.searchParams.get('username'));
+  if (!validation.ok) {
+    throw new ApiFault('INVALID_USERNAME', validation.error, 'Use letters, numbers, periods and underscores.', 400);
+  }
+
+  if (env.OOMOL_API_KEY) {
+    return await handleOomolScan(validation.username, request, env, corsHeaders);
+  }
+  return await handleMetaScan(url, request, env, corsHeaders);
+}
+
 export default {
   async fetch(request, env) {
     const cors = buildCors(request, env);
@@ -301,15 +421,17 @@ export default {
       const url = new URL(request.url);
 
       if (url.pathname === '/health' || url.pathname === '/api/health') {
-        const configured = Boolean(env.META_ACCESS_TOKEN && env.IG_USER_ID);
+        const oomolReady = Boolean(env.OOMOL_API_KEY);
+        const metaReady = Boolean(env.META_ACCESS_TOKEN && env.IG_USER_ID);
+        const configured = oomolReady || metaReady;
         return json({
           ok: true,
           configured,
-          provider: 'Meta Instagram Graph API',
+          provider: oomolReady ? 'OOMOL Connector' : 'Meta Instagram Graph API',
           mode: configured ? 'live' : 'unconfigured',
           message: configured
-            ? 'Ready to scan supported Instagram professional accounts.'
-            : 'Set META_ACCESS_TOKEN and IG_USER_ID Worker secrets to enable scans.',
+            ? 'Ready to look up public Instagram profiles.'
+            : 'Set OOMOL_API_KEY (or META_ACCESS_TOKEN and IG_USER_ID) Worker secrets to enable scans.',
         }, 200, cors.headers);
       }
 

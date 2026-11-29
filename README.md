@@ -1,72 +1,50 @@
 # InstaTrack
 
-A lightweight, static Instagram account tracker built with HTML, CSS and vanilla JavaScript. Enter a username, scan the officially supported public statistics, save each scan in IndexedDB, and compare it with the previous scan.
+A lightweight, static Instagram account tracker built with HTML, CSS and vanilla JavaScript. Enter a public username, scan real profile numbers, save each scan in IndexedDB, and compare it with the previous scan.
 
-## What the official API can and cannot do
+Visitors need no setup: the site talks to a secure backend that holds the lookup credential. The credential is **never** shipped to the browser.
 
-InstaTrack uses the **Meta Instagram Graph API only**. This matters:
+## What the lookup can and cannot do
 
-- Only **Instagram Business and Creator (professional) accounts** are supported. Personal consumer accounts cannot be read by the API.
-- Scanning **your own connected professional account** can return followers, following (`follows_count`) and profile picture, depending on token permissions.
-- Scanning **other professional accounts** uses `business_discovery`. It returns `followers_count` (and sometimes media count). **Following count is not exposed there**, so InstaTrack shows `Unknown` instead of guessing.
-- Age-restricted accounts and accounts the API cannot discover are unavailable.
-- The app never asks for Instagram passwords and never uses private/unofficial endpoints.
-- No sample or fabricated statistics exist in the code. If a value is missing, it is displayed as `Unknown`.
+- Looks up **public Instagram profiles** by username.
+- Returns follower count, following count, media/post count, display name and profile picture when the provider exposes them.
+- Private, age-restricted or nonexistent profiles return an explicit error — no guessed numbers.
+- Missing fields stay `Unknown`. Nothing is fabricated.
+- The app never asks for Instagram passwords and never uses private/unofficial browser-side endpoints.
 
 Changes are **numerical differences between saved scans**. A `+12 followers` result is not a list of new followers and the UI says so.
-
-## Use it without an API (works for everyone)
-
-Meta requires a server-side token, so a public static site cannot scan arbitrary accounts for visitors by default. Instead of showing an API error, the app offers an honest manual path:
-
-1. Enter a username and tap **Scan account**.
-2. With no backend configured, the **manual entry** panel opens automatically.
-3. Type the follower/following numbers you see on the Instagram profile and save.
-
-Manual entries are always labelled “entered manually — not fetched from the Meta API”. Blank fields stay `Unknown`. They are saved, compared and charted exactly like API scans, so anyone can use the tracker immediately. If a Cloudflare Worker is configured, the same button performs a real API scan instead.
 
 ## Architecture
 
 ```
-GitHub Pages (static frontend)   ──GET /health, /scan──▶  Cloudflare Worker (secret token)
-index.html / css / JS modules                            api/worker.js
-IndexedDB (in the browser)                               ──HTTPS──▶ Meta Graph API
+GitHub Pages (static frontend) ──GET /health, /scan──▶ Cloudflare Worker
+index.html / css / JS modules                         api/worker.js
+IndexedDB (in the browser)                            │
+                                                      └──HTTPS──▶ OOMOL Connector gateway
 ```
 
-The frontend stores only the Worker URL in `localStorage`. The Meta access token stays in Worker secrets and is never shipped to the browser.
+The frontend only knows the public Worker URL. The OOMOL API key stays in Worker secrets and is never available to visitors.
 
-## 1. Deploy the secure backend
+## Backend
 
-### Create a Meta app and token
+The Worker uses the OOMOL Connector action `unifapi.get_instagram_user` as its primary lookup, mapping the returned public fields into InstaTrack's scan format. An optional Meta Instagram Graph API path remains as a fallback if no OOMOL key is configured.
 
-1. Create a Meta app at <https://developers.facebook.com/apps/> and add the **Instagram API** product (Instagram API with Facebook Login is needed for Business Discovery).
-2. Connect your Instagram professional account to a Facebook Page in the app setup.
-3. Request the permissions your scans need, at minimum:
-   - `instagram_basic`
-   - `pages_read_engagement`
-   - `instagram_manage_insights` (for Business Discovery field expansion)
-4. Generate a long-lived User access token. If your token was obtained through a Business Manager Page role, `ads_read` or `ads_management` may also be required.
-5. Find your Instagram professional account ID:
+Required secret:
 
-   ```bash
-   curl "https://graph.facebook.com/v27.0/me/accounts?fields=instagram_business_account{id,username}&access_token=YOUR_TOKEN"
-   ```
+- `OOMOL_API_KEY` — a personal OOMOL Connector key (`api-…`), created at <https://console.oomol.com/api-key>.
 
-   Use the `instagram_business_account.id` value as `IG_USER_ID`.
+Optional fallback secrets:
 
-Applications that scan accounts other than the token owner generally require Meta App Review for the corresponding permissions. Until approved, scans of other accounts may fail with a clear API error.
+- `META_ACCESS_TOKEN`
+- `IG_USER_ID`
 
-### Deploy the Worker
+Deploy with Wrangler:
 
 ```bash
 cd api
-npm install -g wrangler        # if Wrangler is not installed yet
 cp wrangler.toml.example wrangler.toml
 npx wrangler login
-
-# Edit wrangler.toml and set ALLOWED_ORIGIN to your GitHub Pages URL
-npx wrangler secret put META_ACCESS_TOKEN
-npx wrangler secret put IG_USER_ID
+npx wrangler secret put OOMOL_API_KEY
 npx wrangler deploy
 ```
 
@@ -74,35 +52,31 @@ Check the deployment:
 
 ```bash
 curl https://instrack-api.<your-subdomain>.workers.dev/health
-# {"ok":true,"configured":true,"provider":"Meta Instagram Graph API",...}
+# {"ok":true,"configured":true,"provider":"OOMOL Connector",...}
 ```
 
-The Worker includes a simple in-memory limit of 15 scans per minute per IP. It is best effort because Workers isolates do not share memory.
+The Worker includes a best-effort in-memory limit of 15 scans per minute per IP.
 
-## 2. Deploy the frontend to GitHub Pages
+## Frontend deployment
 
-1. Create a GitHub repository and push this folder to the `main` branch (keep `index.html` at the repository root).
-2. In the repository, go to **Settings → Pages → Build and deployment**.
-3. Set **Source: Deploy from a branch**, branch `main`, folder `/ (root)`, then save.
-4. Open `https://<username>.github.io/<repository>/`.
-5. Tap the **settings (gear)** icon in the top right, paste your Worker URL (for example `https://instrack-api.<subdomain>.workers.dev`) and save. The status banner disappears when the backend is connected and configured.
+The default backend URL is set in `instagram-api.js` (`DEFAULT_API_BASE`). If you deploy your own Worker, update that constant and push. GitHub Pages serves the repository root from the `main` branch.
 
-For local development, any static file server works, for example:
+For local development, any static file server works:
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000`. Chart.js is loaded from a CDN; everything else is local. A same-origin `/api` endpoint is used if no Worker URL is configured.
+Chart.js is loaded from a CDN; everything else is local.
 
-## 3. Use the tracker
+## Use the tracker
 
 1. Enter a username (with or without `@`, or an `instagram.com/…` profile URL) and tap **Scan account**.
-2. The app shows real retrieved values, the change since the previous scan, and any statistics the API did not provide.
+2. The app shows the real retrieved values, the change since the previous scan, and any statistics the provider did not return.
 3. Open an account card to see its chart and complete scan history.
 4. Export JSON or CSV, delete one account, or clear all history from the dashboard.
 
-History is stored in IndexedDB on the current device and browser. Refreshing the page keeps it. Clearing browser site data removes it. Export first if you want a backup.
+History is stored in IndexedDB on the current device and browser. Refreshing keeps it. Clearing browser site data removes it. Export first if you want a backup.
 
 ## Files
 
@@ -115,9 +89,9 @@ instagram-tracker/
 ├── instagram-api.js      validation and secure backend client
 ├── comparison.js         pure comparison/formatting rules
 ├── charts.js             Chart.js wrapper
-├── assets/               logo and favicon
+├── assets/               logo, favicon and background
 ├── api/
-│   ├── worker.js         Cloudflare Worker (Meta API proxy)
+│   ├── worker.js         Cloudflare Worker (OOMOL lookup, Meta fallback)
 │   └── wrangler.toml.example
 ├── tests/                Node test suite (development only)
 └── README.md
@@ -131,18 +105,18 @@ Node.js is only needed for development tests — the website itself has no build
 node --test tests/*.test.js
 ```
 
-The tests cover username validation, comparison states, response normalization and the IndexedDB save/compare/delete/clear flow (using a small in-memory IndexedDB shim).
+The tests cover username validation, comparison states, response normalization, the IndexedDB save/compare/delete/clear flow, and both Worker providers (using small in-memory fakes).
 
 ## Common errors
 
 | Message | Meaning |
 | --- | --- |
 | `API_NOT_CONFIGURED` | Worker secrets are missing. |
-| `AUTH_ERROR` | Token expired or lacks permissions. Renew the token. |
-| `UNSUPPORTED_ACCOUNT` | Account is personal, age-gated, or not discoverable via Business Discovery. |
+| `AUTH_ERROR` | The backend credential expired or lacks access. Renew the Worker secret. |
+| `UNSUPPORTED_ACCOUNT` | Profile is private, age-gated, or could not be found. |
 | `RATE_LIMITED` | Too many scans in a short period. Wait a minute. |
-| `STAT_UNAVAILABLE` | The API omitted the follower count; nothing was saved. |
-| `WRONG_URL` | The address returned a webpage instead of the API. You entered the GitHub Pages website URL — enter the Worker URL instead. |
-| `NETWORK_ERROR` | Wrong Worker URL or offline device. |
+| `STAT_UNAVAILABLE` | The provider omitted the follower count; nothing was saved. |
+| `NETWORK_ERROR` | Backend offline or unreachable. |
+| `WRONG_URL` | An advanced custom backend URL points at a webpage instead of the API. |
 
-Not affiliated with Meta or Instagram.
+Not affiliated with Meta, Instagram or OOMOL.
