@@ -68,7 +68,7 @@ If no snapshot is found for a username, the site says to use the free extension 
 
 ## Private admin page
 
-`/admin.html` is the owner-only view of snapshots contributed by visitors. It is not linked from the public UI. Set `ADMIN_KEY` in Vercel (Project Settings → Environment Variables), redeploy, then open `/admin.html` and enter that key. The key is kept only in `sessionStorage` for the current browser tab; **Log out** clears it. The page calls `GET /api/admin/snapshots` with `X-Admin-Key`.
+`/admin` (alias of `/admin.html`) is the owner-only view of snapshots contributed by visitors. It is not linked from the public UI. Set `ADMIN_KEY` in Vercel (Project Settings → Environment Variables), redeploy, then open `/admin` and enter that key. The key is kept only in `sessionStorage` for the current browser tab; **Log out** clears it. The page calls `GET /api/admin/snapshots` with `X-Admin-Key`.
 
 Never commit `ADMIN_KEY`. Without it the admin endpoint returns `503 ADMIN_NOT_CONFIGURED`; a wrong key returns `401 UNAUTHORIZED`.
 
@@ -106,7 +106,9 @@ History is stored in IndexedDB on the current device and browser. Refreshing kee
 ```
 instagram-tracker/
 ├── index.html            UI structure
-├── admin.html            private snapshot viewer (/admin.html)
+├── admin.html            private snapshot viewer
+├── admin/
+│   └── index.html        /admin alias that opens the viewer
 ├── browser-helper.html    free bookmarklet installer
 ├── extension.html         website install page + extension.zip download
 ├── extension.zip          downloadable extension package
