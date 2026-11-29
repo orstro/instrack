@@ -1,0 +1,18 @@
+# Copy this file to wrangler.toml inside the api/ folder, then run:
+#   npx wrangler secret put META_ACCESS_TOKEN
+#   npx wrangler secret put IG_USER_ID
+#   npx wrangler deploy
+
+name = "instrack-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Restrict browser requests to your GitHub Pages origin. Use a comma separated
+# list for several origins. "*" allows any origin (default).
+ALLOWED_ORIGIN = "*"
+
+# Optional. Defaults to v27.0.
+# API_VERSION = "v27.0"
+
+# NEVER put META_ACCESS_TOKEN or IG_USER_ID in this file. They are secrets.

@@ -1,0 +1,248 @@
+/**
+ * Frontend client for the InstaTrack backend (a Cloudflare Worker).
+ * The access token and Graph API calls live on the backend only.
+ * Nothing in this file contains credentials or generates sample statistics.
+ */
+
+export const DEFAULT_API_BASE = '/api';
+const STORAGE_KEY = 'instrack.apiBaseUrl';
+const REQUEST_TIMEOUT_MS = 20000;
+const USERNAME_RE = /^[a-z0-9._]+$/i;
+const RESERVED_PATHS = new Set(['p', 'reel', 'reels', 'tv', 'explore', 'stories', 'tags']);
+
+export class ApiError extends Error {
+  constructor(code, message, hint = '', status = 0) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.hint = hint;
+    this.status = status;
+  }
+}
+
+/** Accepts a plain username, @username, or an instagram.com profile URL. */
+export function normalizeUsername(input) {
+  let value = String(input ?? '').trim();
+
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      if (/(^|\.)instagram\.com$/i.test(parsed.hostname)) {
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        if (parts.length && !RESERVED_PATHS.has(parts[0].toLowerCase())) {
+          value = parts[0];
+        }
+      }
+    } catch {
+      // Keep the original text; validation below will reject it.
+    }
+  }
+
+  if (value.startsWith('@')) value = value.slice(1).trim();
+  return value;
+}
+
+/** Validate a username locally before making any network request. */
+export function validateUsername(input) {
+  const username = normalizeUsername(input);
+
+  if (!username) {
+    return { ok: false, username: '', error: 'Enter an Instagram username.' };
+  }
+  if (username.length > 30) {
+    return { ok: false, username, error: 'Instagram usernames are at most 30 characters.' };
+  }
+  if (!USERNAME_RE.test(username)) {
+    return {
+      ok: false,
+      username,
+      error: 'Use only letters, numbers, periods and underscores (no spaces or @ in the result).',
+    };
+  }
+  if (username.startsWith('.') || username.endsWith('.') || username.includes('..')) {
+    return { ok: false, username, error: 'Usernames cannot start or end with a period or contain "..".' };
+  }
+  if (username.startsWith('_') || username.endsWith('_')) {
+    return { ok: false, username, error: 'Usernames cannot start or end with an underscore.' };
+  }
+
+  return { ok: true, username, error: '' };
+}
+
+function browserStorage() {
+  return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+}
+
+/** Backend base URL. Relative paths work when the Worker is on the same origin. */
+export function getApiBaseUrl() {
+  try {
+    const stored = browserStorage()?.getItem(STORAGE_KEY);
+    return stored && stored.trim() ? stored.trim().replace(/\/+$/, '') : DEFAULT_API_BASE;
+  } catch {
+    return DEFAULT_API_BASE;
+  }
+}
+
+export function setApiBaseUrl(value) {
+  const trimmed = String(value ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    try { browserStorage()?.removeItem(STORAGE_KEY); } catch { /* storage disabled */ }
+    return DEFAULT_API_BASE;
+  }
+  const isHttps = /^https:\/\//i.test(trimmed);
+  const isLocalDev = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(trimmed);
+  if (!isHttps && !isLocalDev && !trimmed.startsWith('/')) {
+    throw new Error('Use a full https:// Worker URL, a local http://localhost URL, or a same-origin path starting with "/".');
+  }
+  try { browserStorage()?.setItem(STORAGE_KEY, trimmed); } catch { /* storage disabled */ }
+  return trimmed;
+}
+
+export function clearApiBaseUrl() {
+  try { browserStorage()?.removeItem(STORAGE_KEY); } catch { /* storage disabled */ }
+  return DEFAULT_API_BASE;
+}
+
+function endpoint(path) {
+  return `${getApiBaseUrl()}${path}`;
+}
+
+async function fetchJson(path, { signal } = {}) {
+  const controller = new AbortController();
+  const timer = typeof setTimeout === 'function'
+    ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    : null;
+  const onExternalAbort = () => controller.abort();
+  signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  try {
+    const response = await fetch(endpoint(path), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ApiError(
+        'BAD_RESPONSE',
+        'The backend returned an invalid response.',
+        'Check the Worker URL in API settings.',
+        response.status,
+      );
+    }
+    return { response, payload };
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error?.name === 'AbortError') {
+      throw new ApiError('TIMEOUT', 'The scan took too long and was cancelled.', 'Try again in a moment.');
+    }
+    throw new ApiError(
+      'NETWORK_ERROR',
+      'Could not reach the tracking backend.',
+      'Check your connection and the Worker URL in API settings.',
+    );
+  } finally {
+    if (timer) clearTimeout(timer);
+    signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+function errorFromPayload(payload, status) {
+  return new ApiError(
+    payload?.code || 'API_ERROR',
+    payload?.message || 'The API request failed.',
+    payload?.hint || '',
+    status,
+  );
+}
+
+/** Non-throwing connectivity/configuration check used for the status badge. */
+export async function checkApiStatus(signal) {
+  try {
+    const { response, payload } = await fetchJson('/health', { signal });
+    return {
+      ok: Boolean(response.ok && payload?.ok),
+      configured: Boolean(payload?.configured),
+      provider: payload?.provider || 'Meta Instagram API',
+      message: payload?.message || '',
+      code: payload?.code || '',
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      configured: false,
+      provider: 'Meta Instagram API',
+      message: error.message,
+      code: error.code,
+    };
+  }
+}
+
+function asCount(value) {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value.trim());
+  return null;
+}
+
+function asUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Convert a backend response into the app's scan record.
+ * Missing fields stay null; no values are invented or estimated.
+ */
+export function normalizeScanResponse(payload, requestedUsername) {
+  if (!payload || payload.ok === false) {
+    throw errorFromPayload(payload, 200);
+  }
+
+  const followers = asCount(payload.followers);
+  if (followers === null) {
+    throw new ApiError(
+      'STAT_UNAVAILABLE',
+      'The official API did not return a follower count for this account.',
+      'No statistics were saved. Only supported professional accounts expose follower counts.',
+    );
+  }
+
+  const unavailable = payload.unavailable && typeof payload.unavailable === 'object'
+    ? payload.unavailable
+    : {};
+
+  return {
+    username: String(payload.username || requestedUsername).replace(/^@/, ''),
+    displayName: typeof payload.displayName === 'string' ? payload.displayName : null,
+    profilePictureUrl: asUrl(payload.profilePictureUrl),
+    followers,
+    following: asCount(payload.following),
+    mediaCount: asCount(payload.mediaCount),
+    source: payload.source === 'own-account' ? 'own-account' : 'business-discovery',
+    retrievedAt: typeof payload.retrievedAt === 'string' ? payload.retrievedAt : null,
+    unavailable: {
+      following: typeof unavailable.following === 'string' ? unavailable.following : '',
+      profilePicture: typeof unavailable.profilePicture === 'string' ? unavailable.profilePicture : '',
+    },
+  };
+}
+
+/** Perform a live scan through the secure backend. */
+export async function scanAccount(username, signal) {
+  const { response, payload } = await fetchJson(
+    `/scan?username=${encodeURIComponent(username)}`,
+    { signal },
+  );
+  if (!response.ok || payload?.ok === false) {
+    throw errorFromPayload(payload, response.status);
+  }
+  return normalizeScanResponse(payload, username);
+}

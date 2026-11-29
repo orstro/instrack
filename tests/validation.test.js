@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ApiError,
+  normalizeScanResponse,
+  normalizeUsername,
+  setApiBaseUrl,
+  validateUsername,
+} from '../instagram-api.js';
+
+test('normalizes @prefix and profile URLs', () => {
+  assert.equal(normalizeUsername('  @Example  '), 'Example');
+  assert.equal(normalizeUsername('https://www.instagram.com/example/?igsh=abc'), 'example');
+  assert.equal(normalizeUsername('https://instagram.com/p/somepost'), 'https://instagram.com/p/somepost');
+});
+
+test('validates usernames locally', () => {
+  assert.equal(validateUsername('example').ok, true);
+  assert.equal(validateUsername('@example.user_1').username, 'example.user_1');
+  assert.equal(validateUsername('').ok, false);
+  assert.equal(validateUsername('bad name').ok, false);
+  assert.equal(validateUsername('bad!name').ok, false);
+  assert.equal(validateUsername('a'.repeat(31)).ok, false);
+  assert.equal(validateUsername('.starts.with.dot').ok, false);
+  assert.equal(validateUsername('two..dots').ok, false);
+  assert.equal(validateUsername('_leading').ok, false);
+});
+
+test('backend URL accepts https, local development and same-origin paths', () => {
+  assert.equal(setApiBaseUrl('https://worker.example.com/'), 'https://worker.example.com');
+  assert.equal(setApiBaseUrl('http://localhost:8787'), 'http://localhost:8787');
+  assert.equal(setApiBaseUrl('/api'), '/api');
+  assert.throws(() => setApiBaseUrl('http://example.com'), /https/i);
+});
+
+test('normalizes real API values and keeps unavailable fields null', () => {
+  const scan = normalizeScanResponse({
+    ok: true,
+    username: 'example',
+    followers: '12451',
+    following: null,
+    profilePictureUrl: 'https://example.com/avatar.jpg',
+    mediaCount: 42,
+    source: 'business-discovery',
+    retrievedAt: '2026-11-29T10:00:00.000Z',
+    unavailable: { following: 'Not exposed by the API.' },
+  }, 'example');
+
+  assert.equal(scan.followers, 12451);
+  assert.equal(scan.following, null);
+  assert.equal(scan.unavailable.following, 'Not exposed by the API.');
+  assert.equal(scan.profilePictureUrl, 'https://example.com/avatar.jpg');
+});
+
+test('does not invent a follower count when the API omits it', () => {
+  assert.throws(
+    () => normalizeScanResponse({ ok: true, username: 'example', followers: null }, 'example'),
+    (error) => error instanceof ApiError && error.code === 'STAT_UNAVAILABLE',
+  );
+});
+
+test('rejects non-https profile picture URLs and backend errors', () => {
+  const scan = normalizeScanResponse({
+    ok: true, username: 'example', followers: 10, profilePictureUrl: 'http://example.com/a.jpg',
+  }, 'example');
+  assert.equal(scan.profilePictureUrl, null);
+
+  assert.throws(
+    () => normalizeScanResponse({ ok: false, code: 'UNSUPPORTED_ACCOUNT', message: 'Not supported.' }, 'example'),
+    (error) => error instanceof ApiError && error.code === 'UNSUPPORTED_ACCOUNT',
+  );
+});
