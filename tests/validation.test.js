@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ApiError,
+  checkApiStatus,
   normalizeScanResponse,
   normalizeUsername,
   setApiBaseUrl,
@@ -31,6 +32,23 @@ test('backend URL accepts https, local development and same-origin paths', () =>
   assert.equal(setApiBaseUrl('http://localhost:8787'), 'http://localhost:8787');
   assert.equal(setApiBaseUrl('/api'), '/api');
   assert.throws(() => setApiBaseUrl('http://example.com'), /https/i);
+  assert.throws(() => setApiBaseUrl('https://orstro.github.io/instrack/'), /website address/i);
+});
+
+test('a webpage at the backend URL produces a clear error', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html><html><body>Website</body></html>', {
+    status: 200,
+    headers: { 'Content-Type': 'text/html' },
+  });
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.code, 'WRONG_URL');
+    assert.match(status.message, /webpage/i);
+    assert.match(status.message, /Worker URL/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('normalizes real API values and keeps unavailable fields null', () => {

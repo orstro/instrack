@@ -94,6 +94,9 @@ export function setApiBaseUrl(value) {
   if (!isHttps && !isLocalDev && !trimmed.startsWith('/')) {
     throw new Error('Use a full https:// Worker URL, a local http://localhost URL, or a same-origin path starting with "/".');
   }
+  if (isHttps && /github\.io/i.test(trimmed)) {
+    throw new Error('That is the GitHub Pages website address. Enter your Cloudflare Worker URL instead.');
+  }
   try { browserStorage()?.setItem(STORAGE_KEY, trimmed); } catch { /* storage disabled */ }
   return trimmed;
 }
@@ -122,13 +125,30 @@ async function fetchJson(path, { signal } = {}) {
       signal: controller.signal,
       cache: 'no-store',
     });
+    let raw;
+    try {
+      raw = await response.text();
+    } catch {
+      throw new ApiError('BAD_RESPONSE', 'The backend returned an unreadable response.', 'Check the Worker URL in API settings.', response.status);
+    }
+
     let payload;
     try {
-      payload = await response.json();
+      payload = JSON.parse(raw);
     } catch {
+      const contentType = response.headers.get('content-type') || '';
+      const looksLikeWebpage = /^\s*</.test(raw) || /html/i.test(contentType);
+      if (looksLikeWebpage) {
+        throw new ApiError(
+          'WRONG_URL',
+          'That address returned a webpage, not the tracker API.',
+          'Open the gear icon and enter your Cloudflare Worker URL (for example https://…workers.dev), not the GitHub Pages website address.',
+          response.status,
+        );
+      }
       throw new ApiError(
         'BAD_RESPONSE',
-        'The backend returned an invalid response.',
+        `The backend returned an invalid response (HTTP ${response.status}).`,
         'Check the Worker URL in API settings.',
         response.status,
       );
@@ -175,7 +195,7 @@ export async function checkApiStatus(signal) {
       ok: false,
       configured: false,
       provider: 'Meta Instagram API',
-      message: error.message,
+      message: [error.message, error.hint].filter(Boolean).join(' '),
       code: error.code,
     };
   }

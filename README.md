@@ -132,6 +132,7 @@ The tests cover username validation, comparison states, response normalization a
 | `UNSUPPORTED_ACCOUNT` | Account is personal, age-gated, or not discoverable via Business Discovery. |
 | `RATE_LIMITED` | Too many scans in a short period. Wait a minute. |
 | `STAT_UNAVAILABLE` | The API omitted the follower count; nothing was saved. |
+| `WRONG_URL` | The address returned a webpage instead of the API. You entered the GitHub Pages website URL — enter the Worker URL instead. |
 | `NETWORK_ERROR` | Wrong Worker URL or offline device. |
 
 Not affiliated with Meta or Instagram.
