@@ -141,8 +141,8 @@ async function requestJson(path, base, { signal, method = 'GET', body = null } =
 
   try {
     const isPost = method === 'POST';
-    // text/plain keeps helper contributions a CORS "simple request", so no
-    // preflight is needed when the bookmarklet runs on instagram.com.
+    // text/plain keeps contributions a CORS "simple request", so no preflight
+    // is needed when a helper runs on instagram.com.
     const init = {
       method,
       headers: isPost

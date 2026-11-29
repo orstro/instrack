@@ -72,17 +72,11 @@ If no snapshot is found for a username, the site says to use the free extension 
 
 This public demo uses a hardcoded fallback key in `lib/api.js`, so no Vercel variable is required. For a genuinely private deployment, replace that value with a secret `ADMIN_KEY` environment variable and remove the fallback. A missing or wrong key returns `401 UNAUTHORIZED`.
 
-## Free browser helper
-
-Open `browser-helper.html` on the deployed site and drag the bookmarklet to the bookmarks bar. While logged into Instagram, open a public profile and click the bookmark. It reads the follower count, following count, name and profile picture that your browser can already see, then sends them to `/api/contribute` as a simple GET query. No password, cookie or private data is sent.
-
-Contributed snapshots are served by `/api/cached` for seven days. The extension and bookmarklet are the only sources for the public site. Sources are labelled "free shared snapshot" in the UI.
-
-Without configuration, snapshots live in each serverless instance memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The browser checks both the same-origin Vercel cache and the direct Worker cache, and the extension mirrors every contribution to both.
-
 ## Browser extension
 
-The `extension/` folder contains a Manifest V3 extension for Chrome, Edge, Brave and Firefox. It saves the same public profile fields as the bookmarklet, but with a normal popup button. The deployed site exposes it at `/extension.html` with a ZIP download at `/extension.zip`. Load it unpacked from `chrome://extensions` (Developer mode → Load unpacked → select the unzipped `extension/` folder). See `extension/README.md` for details.
+The `extension/` folder contains a Manifest V3 extension for Chrome, Edge, Brave and Firefox. It saves the public profile fields with a one-button popup. The deployed site exposes it at `/extension.html` with a ZIP download at `/extension.zip`. Load it unpacked from `chrome://extensions` (Developer mode → Load unpacked → select the unzipped `extension/` folder). See `extension/README.md` for details.
+
+Contributed snapshots are served by `/api/cached` for seven days and labelled "free shared snapshot" in the UI. After saving, the extension opens InstaTrack with that snapshot already loaded, so the saver always sees it immediately. Without a shared KV binding, Vercel snapshots live in each serverless instance memory; a Cloudflare `LOOKUP_CACHE` KV namespace is still recommended for sharing with other visitors.
 
 For local development, any static file server works:
 
@@ -109,7 +103,6 @@ instagram-tracker/
 ├── admin.html            private snapshot viewer
 ├── admin/
 │   └── index.html        /admin alias that opens the viewer
-├── browser-helper.html    free bookmarklet installer
 ├── extension.html         website install page + extension.zip download
 ├── extension.zip          downloadable extension package
 ├── extension/            optional Chrome/Edge/Firefox extension

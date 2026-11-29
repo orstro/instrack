@@ -43,7 +43,7 @@ test('the Vercel function serves the same-origin health endpoint', async () => {
   }
 });
 
-test('the Vercel function accepts bookmarklet contributions', async () => {
+test('the Vercel function accepts helper contributions', async () => {
   const res = responseMock();
   await handler({
     url: '/api/contribute',

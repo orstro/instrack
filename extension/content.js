@@ -89,7 +89,7 @@
       mediaCount: found.posts === undefined ? null : found.posts,
       displayName: displayName,
       profilePictureUrl: /^https:\/\//.test(String(avatar || '')) ? avatar : null,
-      source: 'browser-helper'
+      source: 'extension'
     };
   }
 
