@@ -6,6 +6,7 @@ import {
   FALLBACK_API_BASE,
   checkApiStatus,
   getApiBaseUrl,
+  getSharedSnapshot,
   hasExplicitApiBase,
   normalizeManualEntry,
   normalizeScanResponse,
@@ -230,6 +231,44 @@ test('the default backend is same-origin /api with a direct Worker fallback', ()
     assert.equal(hasExplicitApiBase(), true);
   } finally {
     globalThis.window = originalWindow;
+  }
+});
+
+test('shared snapshots are found before a paid scan', async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async (url) => {
+    requested.push(url);
+    if (url === `${FALLBACK_API_BASE}/cached?username=helperuser`) {
+      return new Response(JSON.stringify({
+        ok: true,
+        found: true,
+        snapshot: {
+          ok: true,
+          username: 'helperuser',
+          followers: 321,
+          following: 45,
+          source: 'community-cache',
+          retrievedAt: '2026-11-29T12:00:00.000Z',
+        },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify({ ok: true, found: false, snapshot: null }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  try {
+    const scan = await getSharedSnapshot('helperuser');
+    assert.equal(scan.followers, 321);
+    assert.equal(scan.source, 'community-cache');
+    assert.deepEqual(requested, [
+      '/api/cached?username=helperuser',
+      `${FALLBACK_API_BASE}/cached?username=helperuser`,
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

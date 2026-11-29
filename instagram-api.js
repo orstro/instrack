@@ -353,8 +353,35 @@ export function normalizeScanResponse(payload, requestedUsername) {
   };
 }
 
+/**
+ * Look for a free shared snapshot before asking a paid provider.
+ * The browser can check both the same-origin Vercel function and the direct
+ * Worker, so a Cloudflare KV cache still works while the site is on Vercel.
+ */
+export async function getSharedSnapshot(username, signal) {
+  const bases = [getApiBaseUrl(), FALLBACK_API_BASE].filter((base, index, all) => all.indexOf(base) === index);
+  for (const base of bases) {
+    try {
+      const { response, payload } = await requestJson(
+        `/cached?username=${encodeURIComponent(username)}`,
+        base,
+        { signal },
+      );
+      if (response.ok && payload?.ok && payload.found && payload.snapshot) {
+        return normalizeScanResponse(payload.snapshot, username);
+      }
+    } catch {
+      // A missing or blocked cache must not stop a normal scan.
+    }
+  }
+  return null;
+}
+
 /** Perform a live scan through the secure backend. */
 export async function scanAccount(username, signal) {
+  const shared = await getSharedSnapshot(username, signal);
+  if (shared) return shared;
+
   const { response, payload } = await fetchJson(
     `/scan?username=${encodeURIComponent(username)}`,
     { signal },
@@ -375,6 +402,17 @@ export async function contributeSnapshot(snapshot, signal) {
   if (!response.ok || payload?.ok === false) {
     throw errorFromPayload(payload, response.status);
   }
+
+  // Mirror to the Worker as well. When it has a KV binding, every visitor
+  // benefits even though the website itself is served from Vercel.
+  if (getApiBaseUrl() !== FALLBACK_API_BASE) {
+    requestJson('/contribute', FALLBACK_API_BASE, {
+      method: 'POST',
+      body: snapshot,
+      signal,
+    }).catch(() => {});
+  }
+
   return {
     ok: true,
     saved: Boolean(payload.saved),

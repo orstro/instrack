@@ -75,7 +75,7 @@ Open `browser-helper.html` on the deployed site and drag the bookmarklet to the 
 
 Contributed snapshots are served by `/api/scan` for seven days, so the next visitor gets a free result without a paid provider. Manual entries and successful live scans also contribute automatically. Sources are labelled "free shared snapshot" in the UI, never as a live API result.
 
-Without configuration, snapshots live in each serverless instance's memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The Vercel function uses its in-memory cache; the Worker uses KV when the binding exists.
+Without configuration, snapshots live in each serverless instance's memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The browser checks both the same-origin Vercel cache and the direct Worker cache before any paid scan, and mirrors every contribution to both. The Vercel function uses its in-memory cache; the Worker uses KV when the binding exists.
 
 For local development, any static file server works:
 
