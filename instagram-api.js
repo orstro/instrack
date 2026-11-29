@@ -180,10 +180,13 @@ async function requestJson(path, base, { signal } = {}) {
       throw new ApiError('TIMEOUT', 'The scan took too long and was cancelled.', 'Try again in a moment.');
     }
     const reason = error?.message ? ` Reason: ${error.message}.` : '';
+    const browserHint = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)
+      ? ' Firefox may be blocking this request — turn off Enhanced Tracking Protection for this site or allow workers.dev in your ad blocker.'
+      : ' Ad blockers can also block this request.';
     throw new ApiError(
       'NETWORK_ERROR',
       'Could not reach the tracking backend.',
-      `Tried ${base}${path}.${reason} Check your connection or the Worker URL in API settings.`,
+      `Tried ${base}${path}.${reason} Check your connection or the Worker URL in API settings.${browserHint}`,
     );
   } finally {
     if (timer) clearTimeout(timer);
