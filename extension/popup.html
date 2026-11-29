@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InstaTrack Profile Saver</title>
+  <style>
+    body { width: 330px; margin: 0; padding: 18px; font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; color: #111827; background: #fafafa; }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    p { margin: 0 0 14px; color: #4b5563; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 12px; }
+    input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: 12px ui-monospace, Consolas, monospace; background: #fff; }
+    button { width: 100%; margin-top: 12px; padding: 11px 14px; border: 0; border-radius: 10px; color: #fff; font-weight: 700; cursor: pointer; background: linear-gradient(135deg, #f09433, #dc2743, #bc1888); }
+    button:disabled { opacity: .6; cursor: wait; }
+    #status { margin-top: 12px; min-height: 20px; font-size: 13px; }
+    a { color: #bc1888; }
+  </style>
+</head>
+<body>
+  <h1>InstaTrack Profile Saver</h1>
+  <p>Open an Instagram profile, then click save. Only public counts are sent.</p>
+
+  <label for="apiUrl">InstaTrack API</label>
+  <input id="apiUrl" type="url" spellcheck="false" value="https://instrack-276lxeevo-theend72s-projects.vercel.app/api/contribute">
+
+  <button id="saveBtn" type="button">Save this profile</button>
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <p style="margin-top:14px;margin-bottom:0;font-size:12px;"><a href="https://instrack-276lxeevo-theend72s-projects.vercel.app/" target="_blank" rel="noopener">Open InstaTrack</a></p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

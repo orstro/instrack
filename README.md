@@ -77,6 +77,10 @@ Contributed snapshots are served by `/api/scan` for seven days, so the next visi
 
 Without configuration, snapshots live in each serverless instance's memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The browser checks both the same-origin Vercel cache and the direct Worker cache before any paid scan, and mirrors every contribution to both. The Vercel function uses its in-memory cache; the Worker uses KV when the binding exists.
 
+## Browser extension
+
+The `extension/` folder contains a Manifest V3 extension for Chrome, Edge, Brave and Firefox. It saves the same public profile fields as the bookmarklet, but with a normal popup button. Load it unpacked from `chrome://extensions` (Developer mode → Load unpacked → select `extension/`). See `extension/README.md` for details.
+
 For local development, any static file server works:
 
 ```bash
@@ -100,6 +104,7 @@ History is stored in IndexedDB on the current device and browser. Refreshing kee
 instagram-tracker/
 ├── index.html            UI structure
 ├── browser-helper.html    free bookmarklet installer
+├── extension/            optional Chrome/Edge/Firefox extension
 ├── style.css             responsive light/dark design
 ├── app.js                rendering, routing and actions
 ├── database.js           IndexedDB storage

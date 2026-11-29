@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "InstaTrack Profile Saver",
+  "short_name": "InstaTrack",
+  "version": "1.0.0",
+  "description": "Save public Instagram profile counts to InstaTrack from a page you are already viewing. No password or cookies are sent.",
+  "permissions": ["activeTab"],
+  "host_permissions": [
+    "https://www.instagram.com/*",
+    "https://instagram.com/*",
+    "https://instrack-276lxeevo-theend72s-projects.vercel.app/*",
+    "https://instrack-api.candle-hyphen.workers.dev/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*", "https://instagram.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Save this Instagram profile to InstaTrack",
+    "default_popup": "popup.html"
+  }
+}
