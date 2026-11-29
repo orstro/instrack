@@ -1,29 +1,28 @@
-# InstaTrack
+﻿# InstaTrack
 
-A lightweight, static Instagram account tracker built with HTML, CSS and vanilla JavaScript. Enter a public username, scan real profile numbers, save each scan in IndexedDB, and compare it with the previous scan.
+A lightweight, static Instagram account tracker built with HTML, CSS and vanilla JavaScript. Use the free browser extension on a profile you are viewing, then enter the username on the site to load the saved numbers, store them in IndexedDB, and compare them with the previous profile.
 
-Visitors need no setup: the site talks to a secure backend that holds the lookup credential. The credential is **never** shipped to the browser.
+Visitors need no account, API key or paid lookup. Every number comes from a public snapshot saved by the extension in the visitor's own browser.
 
-## What the lookup can and cannot do
+## What the extension shares
 
-- Looks up **public Instagram profiles** by username.
-- Returns follower count, following count, media/post count, display name and profile picture when the provider exposes them.
-- Private, age-restricted or nonexistent profiles return an explicit error — no guessed numbers.
-- Missing fields stay `Unknown`. Nothing is fabricated.
-- The app never asks for Instagram passwords and never uses private/unofficial browser-side endpoints.
+- Username, follower count, following count, post count, display name and profile image URL when the page shows them.
+- Private, age-restricted or unavailable fields stay `Unknown`. Nothing is fabricated.
+- The extension never asks for an Instagram password and never sends cookies or private messages.
+- If no saved profile exists for a username, the site tells the visitor to use the extension.
 
 Changes are **numerical differences between saved scans**. A `+12 followers` result is not a list of new followers and the UI says so.
 
 ## Architecture
 
 ```
-Vercel (static frontend + serverless API)
-index.html / css / JS modules ──same-origin GET /api/*──▶ api/[...path].js
-IndexedDB (in the browser)                              │
-                                                        └──▶ lib/api.js ──HTTPS──▶ OOMOL Connector gateway
+Extension on instagram.com -> GET /api/contribute -> Vercel shared snapshot
+Website on Vercel          -> GET /api/cached      -> Vercel shared snapshot
+Website                    -> IndexedDB           -> local profile history
+
 ```
 
-The browser only calls its own Vercel domain, so no browser or network can block a cross-origin `workers.dev` request. The API runs as a Vercel serverless function using the shared handler in `lib/api.js`; the OOMOL key is a Vercel environment variable and is never available to visitors. If the site is still opened from GitHub Pages, the client automatically retries the optional direct Worker URL.
+The website never calls a paid lookup. It only reads free shared snapshots through the same-origin Vercel function, with the direct Worker as a fallback. The optional OOMOL/Meta providers remain in lib/api.js for custom deployments, but the public site does not use them.
 
 ## Backend
 
@@ -61,21 +60,21 @@ The backend includes a best-effort in-memory limit of 15 scans per minute per in
 
 ## Frontend deployment
 
-Deploy the repository root to Vercel: import `orstro/instrack`, set Root Directory to `.`, use no build command, and add `OOMOL_API_KEY` in Project Settings → Environment Variables. `api/[...path].js` serves `/api/health`, `/api/scan`, `/api/avatar`, `/api/contribute` and `/api/cached` on the same origin, so the frontend uses `DEFAULT_API_BASE = '/api'`. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
+Deploy the repository root to Vercel with no build command. api/[...path].js serves /api/cached, /api/contribute and /api/avatar on the same origin. The public website no longer calls /api/scan or any paid provider.
 
-**Important:** turn off Vercel Deployment Protection (Vercel Authentication / Password Protection) for the project. While it is on, `/api/health` returns the Vercel login page instead of JSON and visitors who are not signed in see a broken app. The app detects that page and shows a specific error. After changing the setting, reopen the site in a private window and confirm `/api/health` returns JSON with `"configured":true`.
+**Important:** keep Vercel Deployment Protection off. /api/cached must return JSON to visitors, not a Vercel login page.
 
-Visitors can point the app at their own Worker with the gear icon in the header. If `/api` is unavailable (for example on GitHub Pages), the client retries once against the direct Worker. "Use default backend" clears the saved URL and returns to `/api`.
+The client checks the same-origin Vercel cache first, then the direct Worker cache. No account, API key or settings screen is needed.
 
-Some networks block `*.workers.dev` entirely. The error banner shows the exact URL that was tried, and the "Live lookup blocked?" panel lets visitors save numbers they read on the profile instead. Those entries are clearly labelled as manual and never presented as API results.
+If no snapshot is found for a username, the site says to use the free extension on that Instagram profile and try again.
 
 ## Free browser helper
 
 Open `browser-helper.html` on the deployed site and drag the bookmarklet to the bookmarks bar. While logged into Instagram, open a public profile and click the bookmark. It reads the follower count, following count, name and profile picture that your browser can already see, then sends them to `/api/contribute` as a simple GET query. No password, cookie or private data is sent.
 
-Contributed snapshots are served by `/api/scan` for seven days, so the next visitor gets a free result without a paid provider. Manual entries and successful live scans also contribute automatically. Sources are labelled "free shared snapshot" in the UI, never as a live API result.
+Contributed snapshots are served by `/api/cached` for seven days. The extension and bookmarklet are the only sources for the public site. Sources are labelled "free shared snapshot" in the UI.
 
-Without configuration, snapshots live in each serverless instance's memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The browser checks both the same-origin Vercel cache and the direct Worker cache before any paid scan, and mirrors every contribution to both. The Vercel function uses its in-memory cache; the Worker uses KV when the binding exists.
+Without configuration, snapshots live in each serverless instance memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The browser checks both the same-origin Vercel cache and the direct Worker cache, and the extension mirrors every contribution to both.
 
 ## Browser extension
 
@@ -91,8 +90,8 @@ Chart.js is loaded from a CDN; everything else is local.
 
 ## Use the tracker
 
-1. Enter a username (with or without `@`, or an `instagram.com/…` profile URL) and tap **Scan account**.
-2. The app shows the real retrieved values, the change since the previous scan, and any statistics the provider did not return.
+1. Install the free extension, open an Instagram profile, and click **Save this profile**.
+2. Enter that username on the site and tap **Find profile**. If nothing is saved yet, the site links back to the extension.
 3. Open an account card to see its chart and complete scan history.
 4. Export JSON or CSV, delete one account, or clear all history from the dashboard.
 

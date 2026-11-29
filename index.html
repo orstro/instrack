@@ -1,15 +1,15 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fafafa">
   <meta name="description" content="InstaTrack saves Instagram account scans and shows how follower and following counts change over time.">
-  <title>InstaTrack — Instagram account tracker</title>
+  <title>InstaTrack - Instagram account tracker</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=7">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script type="module" src="app.js?v=13"></script>
+  <script type="module" src="app.js?v=14"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,9 +22,6 @@
       </a>
       <nav class="header-actions" aria-label="Utilities">
         <a class="button button-secondary button-small" href="extension.html">Get extension</a>
-        <button id="apiSettingsBtn" class="icon-button" type="button" aria-label="Lookup settings" title="Lookup settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.04a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.96Z"/></svg>
-        </button>
         <button id="themeToggle" class="icon-button" type="button" aria-label="Switch to dark mode" title="Toggle light / dark mode">
           <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
@@ -34,20 +31,12 @@
   </header>
 
   <main id="main" class="container">
-    <div id="apiBanner" class="banner" hidden>
-      <div>
-        <strong>Live lookup temporarily unavailable.</strong>
-        <span id="apiBannerText">Try again in a moment.</span>
-      </div>
-      <button id="apiBannerConfigure" class="button button-secondary button-small" type="button" hidden>Set up</button>
-    </div>
-
     <section id="dashboardView" class="view" aria-labelledby="heroTitle">
       <div class="hero card">
         <div class="hero-copy">
           <span class="eyebrow">Instagram account tracker</span>
           <h1 id="heroTitle">See what changed.</h1>
-          <p>Enter a public username and scan. See followers, following, posts and how they change since your last scan.</p>
+          <p>Use the free extension on an Instagram profile, then enter the username here to load the saved numbers and track changes.</p>
         </div>
         <form id="scanForm" class="scan-form" novalidate>
           <label class="sr-only" for="usernameInput">Instagram username</label>
@@ -57,32 +46,13 @@
                    autocapitalize="none" spellcheck="false" placeholder="username" maxlength="120" required>
             <button id="scanButton" class="button button-primary" type="submit">
               <span id="scanSpinner" class="spinner" hidden aria-hidden="true"></span>
-              <span id="scanButtonLabel">Scan account</span>
+              <span id="scanButtonLabel">Find profile</span>
             </button>
           </div>
           <p id="formError" class="form-error" role="alert" hidden></p>
           <p id="scanStatus" class="form-status" role="status" aria-live="polite" hidden></p>
+          <p id="extensionHint" class="form-status" hidden>No saved profile yet. <a href="extension.html">Use the free extension</a> on that Instagram profile, then try again.</p>
         </form>
-
-        <details id="manualPanel" class="manual-panel">
-          <summary>Live lookup blocked? Enter the numbers you see on Instagram instead.</summary>
-          <form id="manualForm" class="manual-form" novalidate>
-            <div class="manual-fields">
-              <label for="manualUsername">Username
-                <input id="manualUsername" type="text" placeholder="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120" required>
-              </label>
-              <label for="manualFollowers">Followers
-                <input id="manualFollowers" type="number" min="0" step="1" inputmode="numeric" placeholder="12451" required>
-              </label>
-              <label for="manualFollowing">Following (optional)
-                <input id="manualFollowing" type="number" min="0" step="1" inputmode="numeric" placeholder="842">
-              </label>
-            </div>
-            <button class="button button-secondary" type="submit">Save entry</button>
-          </form>
-          <p class="manual-hint">Want this to happen automatically? <a href="extension.html">Get the free browser extension</a> or <a href="browser-helper.html">use the bookmarklet</a> to keep shared snapshots fresh.</p>
-          <p id="manualError" class="form-error" role="alert" hidden></p>
-        </details>
       </div>
 
       <div id="scanResult" class="result-card" hidden aria-live="polite"></div>
@@ -104,7 +74,7 @@
         <div id="accountsEmpty" class="empty-state" hidden>
           <div class="empty-icon" aria-hidden="true">@</div>
           <h3>No accounts yet</h3>
-          <p>Scan a username above to start tracking. Results are saved automatically.</p>
+          <p>Find a username above to load its saved profile and start tracking.</p>
         </div>
       </section>
 
@@ -125,19 +95,19 @@
         <div id="historyTable" class="card table-wrap"></div>
         <div id="historyEmpty" class="empty-state" hidden>
           <h3>No scans saved</h3>
-          <p>Your scans will appear here after the first successful scan.</p>
+          <p>Profiles you find will appear here automatically.</p>
         </div>
       </section>
 
       <p class="disclaimer">
-        Changes are numerical differences between saved scans, not a list of new or unfollowed accounts.
-        The official Meta API only supports professional (Business or Creator) accounts and the fields it exposes;
-        unavailable statistics are shown as “Unknown”.
+        Numbers come only from free shared snapshots saved by the browser extension.
+        Changes are numerical differences between saved profiles, not a list of new or unfollowed accounts.
+        Unavailable statistics are shown as "Unknown".
       </p>
     </section>
 
     <section id="accountView" class="view" hidden aria-labelledby="accountViewTitle">
-      <button id="backButton" class="button button-ghost button-small back-button" type="button">← Back to dashboard</button>
+      <button id="backButton" class="button button-ghost button-small back-button" type="button">Back to dashboard</button>
       <h1 id="accountViewTitle" class="sr-only">Account details</h1>
       <div id="accountDetails"></div>
 
@@ -158,29 +128,12 @@
 
   <footer class="site-footer">
     <div class="container">
-      <span>InstaTrack · Data stored locally in your browser.</span>
+      <span>InstaTrack - Data stored locally in your browser.</span>
       <span>Not affiliated with Meta or Instagram.</span>
     </div>
   </footer>
 
-  <dialog id="apiDialog" class="dialog" aria-labelledby="apiDialogTitle">
-    <form id="apiDialogForm">
-      <div class="dialog-head">
-        <h2 id="apiDialogTitle">API settings</h2>
-        <button id="apiCancelBtn" class="icon-button" type="button" aria-label="Close dialog">✕</button>
-      </div>
-      <p class="muted">Enter the URL of your Cloudflare Worker. This URL is not a secret — the Meta API token stays on the Worker.</p>
-      <label for="apiBaseUrlInput">Backend URL</label>
-      <input id="apiBaseUrlInput" type="url" inputmode="url" spellcheck="false"
-             placeholder="https://instrack-api.your-subdomain.workers.dev" autocomplete="off">
-      <p id="apiDialogError" class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button id="apiDefaultBtn" class="button button-secondary" type="button">Use default backend</button>
-        <button id="apiSaveBtn" class="button button-primary" type="submit">Save</button>
-      </div>
-    </form>
-  </dialog>
-
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
+

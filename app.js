@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=12';
+} from './comparison.js?v=13';
 import {
   clearHistory,
   deleteAccount,
@@ -16,20 +16,14 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=12';
+} from './database.js?v=13';
 import {
   ApiError,
-  DEFAULT_API_BASE,
-  checkApiStatus,
-  clearApiBaseUrl,
-  contributeSnapshot,
   getApiBaseUrl,
-  normalizeManualEntry,
-  scanAccount,
-  setApiBaseUrl,
+  getSharedSnapshot,
   validateUsername,
-} from './instagram-api.js?v=12';
-import { destroyChart, renderFollowersChart } from './charts.js?v=12';
+} from './instagram-api.js?v=13';
+import { destroyChart, renderFollowersChart } from './charts.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -42,12 +36,7 @@ const el = {
   scanButtonLabel: $('scanButtonLabel'),
   formError: $('formError'),
   scanStatus: $('scanStatus'),
-  manualPanel: $('manualPanel'),
-  manualForm: $('manualForm'),
-  manualUsername: $('manualUsername'),
-  manualFollowers: $('manualFollowers'),
-  manualFollowing: $('manualFollowing'),
-  manualError: $('manualError'),
+  extensionHint: $('extensionHint'),
   scanResult: $('scanResult'),
   overviewCards: $('overviewCards'),
   overviewMeta: $('overviewMeta'),
@@ -66,17 +55,6 @@ const el = {
   followersChart: $('followersChart'),
   chartNote: $('chartNote'),
   themeToggle: $('themeToggle'),
-  apiSettingsBtn: $('apiSettingsBtn'),
-  apiBanner: $('apiBanner'),
-  apiBannerText: $('apiBannerText'),
-  apiBannerConfigure: $('apiBannerConfigure'),
-  apiDialog: $('apiDialog'),
-  apiDialogForm: $('apiDialogForm'),
-  apiDialogError: $('apiDialogError'),
-  apiBaseUrlInput: $('apiBaseUrlInput'),
-  apiSaveBtn: $('apiSaveBtn'),
-  apiDefaultBtn: $('apiDefaultBtn'),
-  apiCancelBtn: $('apiCancelBtn'),
   toast: $('toast'),
 };
 
@@ -84,7 +62,6 @@ const state = {
   accounts: [],
   scans: [],
   history: new Map(),
-  api: null,
   busy: false,
   scanController: null,
   toastTimer: null,
@@ -113,30 +90,21 @@ function clearFormError() {
   el.formError.hidden = true;
 }
 
-function showManualError(message) {
-  el.manualError.textContent = message;
-  el.manualError.hidden = false;
+function showExtensionHint() {
+  if (!el.extensionHint) return;
+  el.extensionHint.hidden = false;
 }
 
-function clearManualError() {
-  el.manualError.textContent = '';
-  el.manualError.hidden = true;
-}
-
-/** Free fallback: no provider, no credit, no payment — the visitor enters the numbers. */
-function openFreeManualEntry(username) {
-  if (!el.manualPanel) return;
-  el.manualPanel.open = true;
-  el.manualUsername.value = username;
-  el.manualPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  el.manualUsername.focus({ preventScroll: true });
+function clearExtensionHint() {
+  if (!el.extensionHint) return;
+  el.extensionHint.hidden = true;
 }
 
 function setBusy(busy, text = '') {
   state.busy = busy;
   el.scanButton.disabled = busy;
   el.scanSpinner.hidden = !busy;
-  el.scanButtonLabel.textContent = busy ? 'Scanning…' : 'Scan account';
+  el.scanButtonLabel.textContent = busy ? 'Checking…' : 'Find profile';
   el.scanStatus.hidden = !busy;
   el.scanStatus.textContent = busy ? text : '';
 }
@@ -318,7 +286,7 @@ function renderScanResult(saved, comparison, result) {
   el.scanResult.innerHTML = `
     <div class="result-head">
       <div class="result-title">${avatarHtml(saved.username, saved.profilePictureUrl)} <span>@${esc(saved.username)}</span></div>
-      <span class="muted">${isManual ? 'Saved' : 'Scanned'} ${esc(formatDateTime(saved.scannedAt))}</span>
+      <span class="muted">Loaded ${esc(formatDateTime(saved.scannedAt))}</span>
     </div>
     <div class="result-metrics">
       ${metricHtml('Followers', saved.followers, comparison.followers)}
@@ -378,7 +346,7 @@ function renderDetails(username) {
             <div class="account-sub">${latest.displayName ? esc(latest.displayName) + ' · ' : ''}Last scanned ${esc(formatDateTime(latest.scannedAt))}${account.firstScannedAt ? ` · Tracking since ${esc(formatDate(account.firstScannedAt))}` : ''}</div>
           </div>
           <div class="button-row">
-            <button class="button button-secondary button-small" type="button" data-rescan="${esc(username)}">Scan again</button>
+            <button class="button button-secondary button-small" type="button" data-rescan="${esc(username)}">Refresh profile</button>
             <button class="button button-ghost button-small danger" type="button" data-delete="${esc(username)}">Delete</button>
           </div>
         </div>
@@ -454,14 +422,8 @@ async function persistScan(result) {
 
   await refreshData();
   renderScanResult(saved, comparison, result);
-  showToast(`Saved scan for @${saved.username}`);
+  showToast(`Loaded @${saved.username}`);
   el.usernameInput.value = '';
-
-  // Share this snapshot with future visitors. Best-effort only: a failed
-  // contribution must never stop the scan from being saved locally.
-  if (result.source !== 'community-cache') {
-    contributeSnapshot(result).catch(() => {});
-  }
 
   if (el.accountView.hidden === false) {
     renderDetails(saved.username);
@@ -473,11 +435,12 @@ async function persistScan(result) {
   }
 }
 
-async function runScan(input) {
+async function findProfile(input) {
   if (state.busy) return;
 
   const validation = validateUsername(input);
   if (!validation.ok) {
+    clearExtensionHint();
     showFormError(validation.error);
     showToast(validation.error, true);
     el.usernameInput.focus();
@@ -485,43 +448,28 @@ async function runScan(input) {
   }
 
   clearFormError();
+  clearExtensionHint();
   state.scanController = new AbortController();
-  setBusy(true, `Looking up @${validation.username}…`);
+  setBusy(true, `Checking @${validation.username}…`);
 
   try {
-    const result = await scanAccount(validation.username, state.scanController.signal);
+    const result = await getSharedSnapshot(validation.username, state.scanController.signal);
+    if (!result) {
+      const message = `No saved profile for @${validation.username} yet.`;
+      showFormError(message);
+      showExtensionHint();
+      showToast(message, true);
+      return;
+    }
     await persistScan(result);
   } catch (error) {
     const message = apiErrorMessage(error);
     showFormError(message);
+    showExtensionHint();
     showToast(message, true);
-    if (error?.code === 'API_NOT_CONFIGURED' || error?.code === 'AUTH_ERROR') {
-      refreshApiStatus();
-    }
-    if (error?.code === 'OOMOL_INSUFFICIENT_CREDIT') {
-      openFreeManualEntry(validation.username);
-    }
   } finally {
     state.scanController = null;
     setBusy(false);
-  }
-}
-
-async function runManualEntry() {
-  clearManualError();
-  try {
-    const result = normalizeManualEntry({
-      username: el.manualUsername.value,
-      followers: el.manualFollowers.value,
-      following: el.manualFollowing.value,
-    });
-    await persistScan(result);
-    el.manualFollowers.value = '';
-    el.manualFollowing.value = '';
-  } catch (error) {
-    const message = error?.message || 'Could not save the entry.';
-    showManualError(message);
-    showToast(message, true);
   }
 }
 
@@ -634,48 +582,10 @@ function initTheme() {
   applyTheme(theme);
 }
 
-async function refreshApiStatus() {
-  const status = await checkApiStatus();
-  state.api = status;
-  const ready = Boolean(status.ok && status.configured);
-  el.apiBanner.hidden = ready;
-  // Keep the config entry point available: the unreachable-backend message
-  // tells visitors to check their Worker URL, so the control must be visible.
-  el.apiSettingsBtn.hidden = false;
-  el.apiBannerConfigure.hidden = ready;
-  if (!ready) {
-    el.apiBannerText.textContent = !status.ok
-      ? `The lookup service is unreachable: ${status.message || 'Try again in a moment.'}`
-      : (status.message || 'The lookup service is not configured yet.');
-  }
-  el.apiSettingsBtn.title = ready
-    ? `Lookup connected (${status.provider})`
-    : 'Lookup settings';
-}
-
-function openApiDialog() {
-  el.apiDialogError.hidden = true;
-  const base = getApiBaseUrl();
-  el.apiBaseUrlInput.value = base === DEFAULT_API_BASE ? '' : base;
-  if (typeof el.apiDialog.showModal === 'function') el.apiDialog.showModal();
-  else el.apiDialog.setAttribute('open', '');
-  el.apiBaseUrlInput.focus();
-}
-
-function closeApiDialog() {
-  if (typeof el.apiDialog.close === 'function') el.apiDialog.close();
-  else el.apiDialog.removeAttribute('open');
-}
-
 function bindEvents() {
   el.scanForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    runScan(el.usernameInput.value);
-  });
-
-  el.manualForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    runManualEntry();
+    findProfile(el.usernameInput.value);
   });
 
   document.addEventListener('click', (event) => {
@@ -696,7 +606,7 @@ function bindEvents() {
 
     const rescanButton = target.closest('[data-rescan]');
     if (rescanButton) {
-      runScan(rescanButton.dataset.rescan);
+      findProfile(rescanButton.dataset.rescan);
     }
   });
 
@@ -707,28 +617,6 @@ function bindEvents() {
   el.exportJsonBtn.addEventListener('click', exportJson);
   el.exportCsvBtn.addEventListener('click', exportCsv);
   el.clearHistoryBtn.addEventListener('click', confirmClear);
-
-  el.apiSettingsBtn.addEventListener('click', openApiDialog);
-  el.apiBannerConfigure.addEventListener('click', openApiDialog);
-  el.apiCancelBtn.addEventListener('click', closeApiDialog);
-  el.apiDefaultBtn.addEventListener('click', () => {
-    clearApiBaseUrl();
-    closeApiDialog();
-    showToast('Using the default backend');
-    refreshApiStatus();
-  });
-  el.apiDialogForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    try {
-      setApiBaseUrl(el.apiBaseUrlInput.value);
-      closeApiDialog();
-      showToast('Backend URL saved');
-      refreshApiStatus();
-    } catch (error) {
-      el.apiDialogError.textContent = error.message;
-      el.apiDialogError.hidden = false;
-    }
-  });
 
   window.addEventListener('hashchange', () => { route(); });
 }
@@ -742,7 +630,6 @@ async function init() {
     showToast(error?.message || 'Could not open local storage.', true);
   }
   await route();
-  refreshApiStatus();
 }
 
 init();
