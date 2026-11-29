@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download the free InstaTrack browser extension and save public Instagram profile counts from a page you are already viewing.">
+  <title>Free browser extension — InstaTrack</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=7">
+  <style>
+    .install-wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 72px; }
+    .install-card { background: var(--card-bg, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 18px; padding: 28px; box-shadow: 0 12px 32px rgba(0,0,0,.06); }
+    .install-card h1 { margin-top: 0; }
+    .download-btn { display: inline-block; margin: 8px 0 20px; padding: 13px 20px; border-radius: 12px; background: linear-gradient(135deg, #f09433, #dc2743, #bc1888); color: #fff; font-weight: 700; text-decoration: none; }
+    .install-card ol { padding-left: 22px; }
+    .install-card li { margin-bottom: 10px; }
+    .install-note { background: rgba(220,39,67,.07); border-left: 4px solid #dc2743; padding: 12px 16px; border-radius: 8px; }
+    code { background: var(--surface-soft, #f3f4f6); padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./" aria-label="InstaTrack home">
+        <img src="assets/logo.svg" alt="" width="32" height="32">
+        <span>Insta<span class="brand-accent">Track</span></span>
+      </a>
+      <nav class="header-actions" aria-label="Utilities">
+        <a class="button button-secondary button-small" href="./">Back to tracker</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="install-wrap">
+    <div class="install-card">
+      <span class="eyebrow">100% free · no API key</span>
+      <h1>InstaTrack browser extension</h1>
+      <p>Open any Instagram profile you are already viewing, click the extension icon, and save its public counts to InstaTrack. The next scan of that username uses your shared snapshot before any paid provider.</p>
+
+      <a class="download-btn" href="extension.zip" download>Download extension (.zip)</a>
+
+      <h2>Install in Chrome, Edge or Brave</h2>
+      <ol>
+        <li>Download and unzip <code>extension.zip</code>.</li>
+        <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>).</li>
+        <li>Turn on <strong>Developer mode</strong>.</li>
+        <li>Click <strong>Load unpacked</strong>.</li>
+        <li>Select the unzipped <code>extension</code> folder.</li>
+        <li>Pin <strong>InstaTrack Profile Saver</strong> to the toolbar.</li>
+      </ol>
+
+      <h2>Firefox</h2>
+      <ol>
+        <li>Unzip <code>extension.zip</code>.</li>
+        <li>Open <code>about:debugging</code> → <strong>This Firefox</strong>.</li>
+        <li>Click <strong>Load Temporary Add-on</strong>.</li>
+        <li>Select <code>manifest.json</code> inside the unzipped folder.</li>
+      </ol>
+
+      <h2>Use it</h2>
+      <ol>
+        <li>Open a public Instagram profile while logged in.</li>
+        <li>Click the InstaTrack extension icon.</li>
+        <li>Click <strong>Save this profile</strong>.</li>
+        <li>Return to InstaTrack and scan the username.</li>
+      </ol>
+
+      <div class="install-note">
+        <strong>What it sends:</strong> username, follower count, following count, post count, display name and profile image URL.<br>
+        <strong>What it never sends:</strong> your password, Instagram cookies or private messages.<br>
+        Browsers do not allow websites to install extensions silently, so this is a one-time manual install.
+      </div>
+
+      <p><a href="browser-helper.html">Prefer a bookmarklet instead?</a></p>
+    </div>
+  </main>
+</body>
+</html>

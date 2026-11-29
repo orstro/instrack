@@ -79,7 +79,7 @@ Without configuration, snapshots live in each serverless instance's memory. For 
 
 ## Browser extension
 
-The `extension/` folder contains a Manifest V3 extension for Chrome, Edge, Brave and Firefox. It saves the same public profile fields as the bookmarklet, but with a normal popup button. Load it unpacked from `chrome://extensions` (Developer mode → Load unpacked → select `extension/`). See `extension/README.md` for details.
+The `extension/` folder contains a Manifest V3 extension for Chrome, Edge, Brave and Firefox. It saves the same public profile fields as the bookmarklet, but with a normal popup button. The deployed site exposes it at `/extension.html` with a ZIP download at `/extension.zip`. Load it unpacked from `chrome://extensions` (Developer mode → Load unpacked → select the unzipped `extension/` folder). See `extension/README.md` for details.
 
 For local development, any static file server works:
 
@@ -104,6 +104,8 @@ History is stored in IndexedDB on the current device and browser. Refreshing kee
 instagram-tracker/
 ├── index.html            UI structure
 ├── browser-helper.html    free bookmarklet installer
+├── extension.html         website install page + extension.zip download
+├── extension.zip          downloadable extension package
 ├── extension/            optional Chrome/Edge/Firefox extension
 ├── style.css             responsive light/dark design
 ├── app.js                rendering, routing and actions
