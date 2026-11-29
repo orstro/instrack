@@ -131,30 +131,13 @@
       padding: 2px 6px; border-radius: 6px; font-size: .88em;
     }
 
-    .ext-privacy {
-      display: grid; grid-template-columns: .9fr 1.1fr; gap: 24px; align-items: center;
-      padding: 26px; border-radius: 20px;
-      background: var(--panel);
-      background: color-mix(in srgb, var(--accent-soft) 38%, var(--panel));
-      border: 1px solid var(--border);
-      border-color: color-mix(in srgb, var(--accent) 24%, transparent);
-    }
-    .ext-privacy h2 { font-size: 1.4rem; margin-bottom: 8px; }
-    .ext-privacy p { color: var(--muted); margin: 0; }
-    .ext-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .ext-chip {
-      padding: 8px 12px; border-radius: 999px; background: var(--panel-strong);
-      border: 1px solid var(--border); font-size: .82rem; font-weight: 600;
-    }
-    .ext-chip.no { color: var(--negative); }
-
     .ext-foot { margin-top: 34px; text-align: center; color: var(--muted); font-size: .86rem; }
     .ext-foot a { font-weight: 650; }
 
     @media (max-width: 820px) {
       .ext-hero { grid-template-columns: 1fr; padding: 28px 22px; }
       .ext-demo { max-width: 460px; margin: 0 auto; }
-      .ext-steps, .ext-install-grid, .ext-privacy { grid-template-columns: 1fr; }
+      .ext-steps, .ext-install-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 520px) {
       .ext-page { padding: 20px 14px 60px; }
@@ -280,23 +263,6 @@
           </ol>
           <p class="ext-foot" style="margin-top:14px;text-align:left;">Firefox temporary add-ons are removed when the browser closes.</p>
         </article>
-      </div>
-    </section>
-
-    <section class="ext-section ext-privacy" aria-labelledby="privacyTitle">
-      <div>
-        <h2 id="privacyTitle">Only what is public</h2>
-        <p>The extension sends the fields Instagram already shows on the profile page. It never asks for a password and never reads cookies or messages.</p>
-      </div>
-      <div class="ext-chips" aria-label="Fields shared">
-        <span class="ext-chip">Username</span>
-        <span class="ext-chip">Followers</span>
-        <span class="ext-chip">Following</span>
-        <span class="ext-chip">Posts</span>
-        <span class="ext-chip">Display name</span>
-        <span class="ext-chip">Profile photo URL</span>
-        <span class="ext-chip no">No passwords</span>
-        <span class="ext-chip no">No cookies</span>
       </div>
     </section>
 
