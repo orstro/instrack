@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=5';
+} from './comparison.js?v=6';
 import {
   clearHistory,
   deleteAccount,
@@ -16,18 +16,19 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=5';
+} from './database.js?v=6';
 import {
   ApiError,
   DEFAULT_API_BASE,
   checkApiStatus,
   clearApiBaseUrl,
   getApiBaseUrl,
+  normalizeManualEntry,
   scanAccount,
   setApiBaseUrl,
   validateUsername,
-} from './instagram-api.js?v=5';
-import { destroyChart, renderFollowersChart } from './charts.js?v=5';
+} from './instagram-api.js?v=6';
+import { destroyChart, renderFollowersChart } from './charts.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -40,6 +41,11 @@ const el = {
   scanButtonLabel: $('scanButtonLabel'),
   formError: $('formError'),
   scanStatus: $('scanStatus'),
+  manualForm: $('manualForm'),
+  manualUsername: $('manualUsername'),
+  manualFollowers: $('manualFollowers'),
+  manualFollowing: $('manualFollowing'),
+  manualError: $('manualError'),
   scanResult: $('scanResult'),
   overviewCards: $('overviewCards'),
   overviewMeta: $('overviewMeta'),
@@ -103,6 +109,16 @@ function showFormError(message) {
 function clearFormError() {
   el.formError.textContent = '';
   el.formError.hidden = true;
+}
+
+function showManualError(message) {
+  el.manualError.textContent = message;
+  el.manualError.hidden = false;
+}
+
+function clearManualError() {
+  el.manualError.textContent = '';
+  el.manualError.hidden = true;
 }
 
 function setBusy(busy, text = '') {
@@ -468,6 +484,24 @@ async function runScan(input) {
   }
 }
 
+async function runManualEntry() {
+  clearManualError();
+  try {
+    const result = normalizeManualEntry({
+      username: el.manualUsername.value,
+      followers: el.manualFollowers.value,
+      following: el.manualFollowing.value,
+    });
+    await persistScan(result);
+    el.manualFollowers.value = '';
+    el.manualFollowing.value = '';
+  } catch (error) {
+    const message = error?.message || 'Could not save the entry.';
+    showManualError(message);
+    showToast(message, true);
+  }
+}
+
 async function confirmDelete(username) {
   if (!window.confirm(`Delete @${username} and all of its saved scans?`)) return;
   try {
@@ -614,6 +648,11 @@ function bindEvents() {
   el.scanForm.addEventListener('submit', (event) => {
     event.preventDefault();
     runScan(el.usernameInput.value);
+  });
+
+  el.manualForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runManualEntry();
   });
 
   document.addEventListener('click', (event) => {

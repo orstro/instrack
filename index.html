@@ -7,9 +7,9 @@
   <meta name="description" content="InstaTrack saves Instagram account scans and shows how follower and following counts change over time.">
   <title>InstaTrack — Instagram account tracker</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -62,6 +62,25 @@
           <p id="formError" class="form-error" role="alert" hidden></p>
           <p id="scanStatus" class="form-status" role="status" aria-live="polite" hidden></p>
         </form>
+
+        <details id="manualPanel" class="manual-panel">
+          <summary>Live lookup blocked? Enter the numbers you see on Instagram instead.</summary>
+          <form id="manualForm" class="manual-form" novalidate>
+            <div class="manual-fields">
+              <label for="manualUsername">Username
+                <input id="manualUsername" type="text" placeholder="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120" required>
+              </label>
+              <label for="manualFollowers">Followers
+                <input id="manualFollowers" type="number" min="0" step="1" inputmode="numeric" placeholder="12451" required>
+              </label>
+              <label for="manualFollowing">Following (optional)
+                <input id="manualFollowing" type="number" min="0" step="1" inputmode="numeric" placeholder="842">
+              </label>
+            </div>
+            <button class="button button-secondary" type="submit">Save entry</button>
+          </form>
+          <p id="manualError" class="form-error" role="alert" hidden></p>
+        </details>
       </div>
 
       <div id="scanResult" class="result-card" hidden aria-live="polite"></div>

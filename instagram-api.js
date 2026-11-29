@@ -141,7 +141,6 @@ async function requestJson(path, base, { signal } = {}) {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: controller.signal,
-      cache: 'no-store',
     });
     let raw;
     try {
@@ -180,10 +179,11 @@ async function requestJson(path, base, { signal } = {}) {
     if (error?.name === 'AbortError') {
       throw new ApiError('TIMEOUT', 'The scan took too long and was cancelled.', 'Try again in a moment.');
     }
+    const reason = error?.message ? ` Reason: ${error.message}.` : '';
     throw new ApiError(
       'NETWORK_ERROR',
       'Could not reach the tracking backend.',
-      'Check your connection and the Worker URL in API settings.',
+      `Tried ${base}${path}.${reason} Check your connection or the Worker URL in API settings.`,
     );
   } finally {
     if (timer) clearTimeout(timer);

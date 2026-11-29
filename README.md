@@ -63,6 +63,8 @@ The default backend URL is set in `instagram-api.js` (`DEFAULT_API_BASE`). If yo
 
 Visitors can point the app at their own Worker with the gear icon in the header. If a saved URL becomes unreachable, the client retries once against the public default Worker so scans keep working; the custom URL is not discarded. "Use default backend" clears the saved URL.
 
+Some networks block `*.workers.dev` entirely. The error banner shows the exact URL that was tried, and the "Live lookup blocked?" panel lets visitors save numbers they read on the profile instead. Those entries are clearly labelled as manual and never presented as API results.
+
 For local development, any static file server works:
 
 ```bash

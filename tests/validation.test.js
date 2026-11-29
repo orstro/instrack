@@ -136,6 +136,19 @@ test('a reachable custom Worker error is reported without falling back', async (
   }
 });
 
+test('network errors identify the URL that was tried', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.code, 'NETWORK_ERROR');
+    assert.match(status.message, /Failed to fetch/);
+    assert.ok(status.message.includes(`${DEFAULT_API_BASE}/health`));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('manual entry is clearly labelled and keeps user-provided numbers', () => {
   const scan = normalizeManualEntry({ username: '@example', followers: '12451', following: '839' });
   assert.equal(scan.source, 'manual');
