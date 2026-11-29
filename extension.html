@@ -30,14 +30,7 @@
       pointer-events: none;
     }
     .ext-hero > * { position: relative; }
-    .ext-pill {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 6px 12px; border-radius: 999px;
-      background: var(--accent-soft); color: var(--accent);
-      font-size: .72rem; font-weight: 750; letter-spacing: .09em; text-transform: uppercase;
-    }
-    .ext-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-    .ext-hero h1 { margin: 16px 0 12px; font-size: clamp(2.1rem, 5vw, 3.15rem); }
+    .ext-hero h1 { margin: 0 0 12px; font-size: clamp(2.1rem, 5vw, 3.15rem); }
     .ext-lead { color: var(--muted); font-size: 1.04rem; max-width: 48ch; margin-bottom: 24px; }
     .ext-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
@@ -164,7 +157,6 @@
   <main class="ext-page">
     <section class="ext-hero" aria-labelledby="extTitle">
       <div>
-        <span class="ext-pill">100% free · no API key · no setup</span>
         <h1 id="extTitle">Save any public profile in one click.</h1>
         <p class="ext-lead">Open an Instagram profile you are already viewing, click the extension icon, and save its public counts to InstaTrack. No account, no key, no waiting.</p>
         <div class="ext-actions">
