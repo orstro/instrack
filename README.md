@@ -58,7 +58,7 @@ The backend includes a best-effort in-memory limit of 15 scans per minute per in
 
 ## Frontend deployment
 
-Deploy the repository root to Vercel with no build command. api/[...path].js serves /api/cached, /api/contribute and /api/avatar on the same origin. The public website no longer calls /api/scan or any paid provider.
+Deploy the repository root to Vercel with no build command. api/[...path].js serves /api/cached, /api/contribute and /api/avatar on the same origin; api/admin/snapshots.js serves the private admin route. The public website no longer calls /api/scan or any paid provider.
 
 **Important:** keep Vercel Deployment Protection off. /api/cached must return JSON to visitors, not a Vercel login page.
 
@@ -119,9 +119,12 @@ instagram-tracker/
 ├── charts.js             Chart.js wrapper
 ├── assets/               logo, favicon and background
 ├── api/
-│   └── [...path].js      Vercel serverless function for /api/*
+│   ├── [...path].js      Vercel serverless function for /api/*
+│   └── admin/
+│       └── snapshots.js  explicit route for the private admin endpoint
 ├── lib/
-│   └── api.js            shared backend handler (snapshot cache, admin list, optional providers)
+│   ├── api.js            shared backend handler (snapshot cache, admin list, optional providers)
+│   └── vercel.js         Vercel request adapter
 ├── worker/
 │   ├── index.js          optional Cloudflare Worker entry point
 │   └── wrangler.toml.example

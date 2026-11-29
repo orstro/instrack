@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../api/[...path].js';
+import adminHandler from '../api/admin/snapshots.js';
 
 function responseMock() {
   return {
@@ -88,7 +89,7 @@ test('the Vercel function protects the admin snapshot list', async () => {
   process.env.ADMIN_KEY = 'vercel-admin-test';
   const res = responseMock();
   try {
-    await handler({
+    await adminHandler({
       url: '/api/admin/snapshots',
       method: 'GET',
       headers: {
