@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ApiError,
   DEFAULT_API_BASE,
+  FALLBACK_API_BASE,
   checkApiStatus,
   getApiBaseUrl,
   hasExplicitApiBase,
@@ -99,10 +100,35 @@ test('an unreachable custom Worker falls back to the default backend', async () 
     assert.equal(status.configured, true);
     assert.deepEqual(requested, [
       'https://old-worker.example.com/health',
-      `${DEFAULT_API_BASE}/health`,
+      `${FALLBACK_API_BASE}/health`,
     ]);
   } finally {
     globalThis.window = originalWindow;
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('a same-origin page without the Vercel rewrite falls back to the Worker', async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async (url) => {
+    requested.push(url);
+    if (url.startsWith('/api')) {
+      return new Response('<!doctype html><html><body>Not found</body></html>', {
+        status: 404,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true, configured: true, provider: 'OOMOL Connector' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.ok, true);
+    assert.deepEqual(requested, ['/api/health', `${FALLBACK_API_BASE}/health`]);
+  } finally {
     globalThis.fetch = originalFetch;
   }
 });
@@ -143,7 +169,7 @@ test('network errors identify the URL that was tried', async () => {
     const status = await checkApiStatus();
     assert.equal(status.code, 'NETWORK_ERROR');
     assert.match(status.message, /Failed to fetch/);
-    assert.ok(status.message.includes(`${DEFAULT_API_BASE}/health`));
+    assert.ok(status.message.includes(`${FALLBACK_API_BASE}/health`));
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -167,11 +193,13 @@ test('manual entry leaves blank statistics unknown and rejects bad counts', () =
   assert.throws(() => normalizeManualEntry({ username: 'bad name', followers: '5' }), /letters/i);
 });
 
-test('the default backend is a real API URL and website addresses are ignored', () => {
+test('the default backend is same-origin /api with a direct Worker fallback', () => {
   const originalWindow = globalThis.window;
   let stored = null;
   globalThis.window = { localStorage: { getItem: () => stored } };
   try {
+    assert.equal(DEFAULT_API_BASE, '/api');
+    assert.match(FALLBACK_API_BASE, /^https:\/\/.*workers\.dev$/);
     assert.equal(getApiBaseUrl(), DEFAULT_API_BASE);
     assert.equal(hasExplicitApiBase(), true);
     stored = 'https://worker.example.com';

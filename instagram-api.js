@@ -4,7 +4,10 @@
  * Nothing in this file contains credentials or generates sample statistics.
  */
 
-export const DEFAULT_API_BASE = 'https://instrack-api.candle-hyphen.workers.dev';
+/** Same-origin path used when the site is hosted on Vercel (see vercel.json). */
+export const DEFAULT_API_BASE = '/api';
+/** Direct Worker URL, used as a fallback when same-origin /api is unavailable. */
+export const FALLBACK_API_BASE = 'https://instrack-api.candle-hyphen.workers.dev';
 const STORAGE_KEY = 'instrack.apiBaseUrl';
 const REQUEST_TIMEOUT_MS = 20000;
 const USERNAME_RE = /^[a-z0-9._]+$/i;
@@ -93,7 +96,7 @@ export function getApiBaseUrl() {
 /** True when the active backend is a real API URL (including the default Worker). */
 export function hasExplicitApiBase() {
   const base = getApiBaseUrl();
-  return /^https?:\/\//i.test(base) && !/github\.io/i.test(base);
+  return (base.startsWith('/') || /^https?:\/\//i.test(base)) && !/github\.io/i.test(base);
 }
 
 export function setApiBaseUrl(value) {
@@ -199,11 +202,15 @@ async function fetchJson(path, options) {
   try {
     return await requestJson(path, base, options);
   } catch (error) {
-    // A stale custom URL (or a same-origin path with no Worker deployed) should
-    // not break scans. Retry once against the public Worker. The saved URL is
-    // left intact so a temporary outage on a custom backend is not discarded.
-    if (error.code === 'NETWORK_ERROR' && base !== DEFAULT_API_BASE) {
-      return requestJson(path, DEFAULT_API_BASE, options);
+    // On Vercel, /api is proxied to the Worker. If the site is still served
+    // from GitHub Pages (or a custom URL is dead), retry once on the direct
+    // Worker so the app keeps working during the hosting move. The saved URL
+    // is left intact so a temporary outage is not discarded.
+    const shouldRetry = error.code === 'NETWORK_ERROR'
+      ? base !== FALLBACK_API_BASE
+      : error.code === 'WRONG_URL' && base === DEFAULT_API_BASE;
+    if (shouldRetry) {
+      return requestJson(path, FALLBACK_API_BASE, options);
     }
     throw error;
   }

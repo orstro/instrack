@@ -17,13 +17,13 @@ Changes are **numerical differences between saved scans**. A `+12 followers` res
 ## Architecture
 
 ```
-GitHub Pages (static frontend) ──GET /health, /scan──▶ Cloudflare Worker
+Vercel (static frontend) ──same-origin GET /api/*──▶ vercel.json rewrite ──▶ Cloudflare Worker
 index.html / css / JS modules                         api/worker.js
 IndexedDB (in the browser)                            │
                                                       └──HTTPS──▶ OOMOL Connector gateway
 ```
 
-The frontend only knows the public Worker URL. The OOMOL API key stays in Worker secrets and is never available to visitors.
+The browser only calls its own Vercel domain, so no browser or network can block a cross-origin `workers.dev` request. If the site is still opened from GitHub Pages, the client automatically retries the direct Worker URL. The OOMOL API key stays in Worker secrets and is never available to visitors.
 
 ## Backend
 
@@ -59,9 +59,9 @@ The Worker includes a best-effort in-memory limit of 15 scans per minute per IP.
 
 ## Frontend deployment
 
-The default backend URL is set in `instagram-api.js` (`DEFAULT_API_BASE`). If you deploy your own Worker, update that constant and push. GitHub Pages serves the repository root from the `main` branch.
+Deploy the repository root to Vercel. `vercel.json` rewrites `/api/*` to the Cloudflare Worker, so the frontend uses the same-origin path in `instagram-api.js` (`DEFAULT_API_BASE = '/api'`). No secrets are needed on Vercel — `OOMOL_API_KEY` stays in the Worker. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
 
-Visitors can point the app at their own Worker with the gear icon in the header. If a saved URL becomes unreachable, the client retries once against the public default Worker so scans keep working; the custom URL is not discarded. "Use default backend" clears the saved URL.
+Visitors can point the app at their own Worker with the gear icon in the header. If `/api` is unavailable (for example on GitHub Pages), the client retries once against the direct Worker. "Use default backend" clears the saved URL and returns to `/api`.
 
 Some networks block `*.workers.dev` entirely. The error banner shows the exact URL that was tried, and the "Live lookup blocked?" panel lets visitors save numbers they read on the profile instead. Those entries are clearly labelled as manual and never presented as API results.
 
