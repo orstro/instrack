@@ -1,6 +1,6 @@
 /** Small Chart.js wrapper for the follower history graph. */
 
-import { formatNumber, formatDateTime } from './comparison.js';
+import { formatNumber, formatDateTime } from './comparison.js?v=2';
 
 let activeChart = null;
 

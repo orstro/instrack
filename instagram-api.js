@@ -77,7 +77,14 @@ function browserStorage() {
 export function getApiBaseUrl() {
   try {
     const stored = browserStorage()?.getItem(STORAGE_KEY);
-    return stored && stored.trim() ? stored.trim().replace(/\/+$/, '') : DEFAULT_API_BASE;
+    if (!stored || !stored.trim()) return DEFAULT_API_BASE;
+    const cleaned = stored.trim().replace(/\/+$/, '');
+    // A website address can never answer API requests; discard it automatically.
+    if (/github\.io/i.test(cleaned)) {
+      browserStorage()?.removeItem(STORAGE_KEY);
+      return DEFAULT_API_BASE;
+    }
+    return cleaned;
   } catch {
     return DEFAULT_API_BASE;
   }
@@ -142,7 +149,7 @@ async function fetchJson(path, { signal } = {}) {
         throw new ApiError(
           'WRONG_URL',
           'That address returned a webpage, not the tracker API.',
-          'Open the gear icon and enter your Cloudflare Worker URL (for example https://…workers.dev), not the GitHub Pages website address.',
+          'Open the gear icon and enter your Cloudflare Worker URL (https://…workers.dev). A web page cannot answer API requests.',
           response.status,
         );
       }

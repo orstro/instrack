@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ApiError,
   checkApiStatus,
+  getApiBaseUrl,
   normalizeScanResponse,
   normalizeUsername,
   setApiBaseUrl,
@@ -33,6 +34,23 @@ test('backend URL accepts https, local development and same-origin paths', () =>
   assert.equal(setApiBaseUrl('/api'), '/api');
   assert.throws(() => setApiBaseUrl('http://example.com'), /https/i);
   assert.throws(() => setApiBaseUrl('https://orstro.github.io/instrack/'), /website address/i);
+});
+
+test('a saved GitHub Pages URL is discarded on load', () => {
+  const originalWindow = globalThis.window;
+  let removed = false;
+  globalThis.window = {
+    localStorage: {
+      getItem: () => 'https://orstro.github.io/instrack/',
+      removeItem: () => { removed = true; },
+    },
+  };
+  try {
+    assert.equal(getApiBaseUrl(), '/api');
+    assert.equal(removed, true);
+  } finally {
+    globalThis.window = originalWindow;
+  }
 });
 
 test('a webpage at the backend URL produces a clear error', async () => {

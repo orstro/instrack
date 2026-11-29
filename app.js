@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js';
+} from './comparison.js?v=2';
 import {
   clearHistory,
   deleteAccount,
@@ -16,7 +16,7 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js';
+} from './database.js?v=2';
 import {
   ApiError,
   DEFAULT_API_BASE,
@@ -26,8 +26,8 @@ import {
   scanAccount,
   setApiBaseUrl,
   validateUsername,
-} from './instagram-api.js';
-import { destroyChart, renderFollowersChart } from './charts.js';
+} from './instagram-api.js?v=2';
+import { destroyChart, renderFollowersChart } from './charts.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const el = {
