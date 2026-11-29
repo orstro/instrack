@@ -28,7 +28,13 @@ export default async function handler(req, res) {
     headers: toWebHeaders(req.headers),
   });
 
-  const response = await handleRequest(request, process.env);
+  // Public fallback key so every visitor can use the site without extra setup.
+  // Anyone can read this value from the public repository; rotate it if needed.
+  const env = {
+    ...process.env,
+    OOMOL_API_KEY: process.env.OOMOL_API_KEY || 'api-b1db9dc3e1d3d8bcd094424cc7b9626b03332de532935fbd7ace47dc629a3f8e',
+  };
+  const response = await handleRequest(request, env);
 
   res.statusCode = response.status;
   response.headers.forEach((value, name) => res.setHeader(name, value));
