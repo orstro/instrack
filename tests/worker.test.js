@@ -260,9 +260,15 @@ test('admin snapshots are private and list contributed profiles', async () => {
     following: 2,
   }, adminEnv, { 'CF-Connecting-IP': 'admin-test-ip' });
 
-  const unconfigured = await get('/admin/snapshots', oomolEnv);
-  assert.equal(unconfigured.response.status, 503);
-  assert.equal(unconfigured.body.code, 'ADMIN_NOT_CONFIGURED');
+  const missingKey = await get('/admin/snapshots', oomolEnv);
+  assert.equal(missingKey.response.status, 401);
+  assert.equal(missingKey.body.code, 'UNAUTHORIZED');
+
+  const fallback = await get('/admin/snapshots', oomolEnv, {
+    'X-Admin-Key': '9b39435b7e2f8e5642d997eb3a78273d221fee3579da3deda091c8cfa977d50d',
+  });
+  assert.equal(fallback.response.status, 200);
+  assert.equal(fallback.body.ok, true);
 
   const wrongKey = await get('/admin/snapshots', adminEnv, { 'X-Admin-Key': 'wrong' });
   assert.equal(wrongKey.response.status, 401);
