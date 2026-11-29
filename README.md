@@ -61,13 +61,21 @@ The backend includes a best-effort in-memory limit of 15 scans per minute per in
 
 ## Frontend deployment
 
-Deploy the repository root to Vercel: import `orstro/instrack`, set Root Directory to `.`, use no build command, and add `OOMOL_API_KEY` in Project Settings → Environment Variables. `api/[...path].js` serves `/api/health`, `/api/scan` and `/api/avatar` on the same origin, so the frontend uses `DEFAULT_API_BASE = '/api'`. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
+Deploy the repository root to Vercel: import `orstro/instrack`, set Root Directory to `.`, use no build command, and add `OOMOL_API_KEY` in Project Settings → Environment Variables. `api/[...path].js` serves `/api/health`, `/api/scan`, `/api/avatar`, `/api/contribute` and `/api/cached` on the same origin, so the frontend uses `DEFAULT_API_BASE = '/api'`. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
 
 **Important:** turn off Vercel Deployment Protection (Vercel Authentication / Password Protection) for the project. While it is on, `/api/health` returns the Vercel login page instead of JSON and visitors who are not signed in see a broken app. The app detects that page and shows a specific error. After changing the setting, reopen the site in a private window and confirm `/api/health` returns JSON with `"configured":true`.
 
 Visitors can point the app at their own Worker with the gear icon in the header. If `/api` is unavailable (for example on GitHub Pages), the client retries once against the direct Worker. "Use default backend" clears the saved URL and returns to `/api`.
 
 Some networks block `*.workers.dev` entirely. The error banner shows the exact URL that was tried, and the "Live lookup blocked?" panel lets visitors save numbers they read on the profile instead. Those entries are clearly labelled as manual and never presented as API results.
+
+## Free browser helper
+
+Open `browser-helper.html` on the deployed site and drag the bookmarklet to the bookmarks bar. While logged into Instagram, open a public profile and click the bookmark. It reads the follower count, following count, name and profile picture that your browser can already see, then POSTs them to `/api/contribute`. No password, cookie or private data is sent.
+
+Contributed snapshots are served by `/api/scan` for seven days, so the next visitor gets a free result without a paid provider. Manual entries and successful live scans also contribute automatically. Sources are labelled "free shared snapshot" in the UI, never as a live API result.
+
+Without configuration, snapshots live in each serverless instance's memory. For a genuinely shared cache, create a free Cloudflare KV namespace, bind it as `LOOKUP_CACHE` in `worker/wrangler.toml`, and deploy the Worker. The Vercel function uses its in-memory cache; the Worker uses KV when the binding exists.
 
 For local development, any static file server works:
 
@@ -91,6 +99,7 @@ History is stored in IndexedDB on the current device and browser. Refreshing kee
 ```
 instagram-tracker/
 ├── index.html            UI structure
+├── browser-helper.html    free bookmarklet installer
 ├── style.css             responsive light/dark design
 ├── app.js                rendering, routing and actions
 ├── database.js           IndexedDB storage

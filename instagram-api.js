@@ -127,7 +127,7 @@ export function clearApiBaseUrl() {
  * so a dead custom URL can be retried on the public Worker without silently
  * overwriting the visitor's saved setting.
  */
-async function requestJson(path, base, { signal } = {}) {
+async function requestJson(path, base, { signal, method = 'GET', body = null } = {}) {
   if (signal?.aborted) {
     throw new ApiError('ABORTED', 'The request was cancelled.', 'Try again.');
   }
@@ -140,11 +140,19 @@ async function requestJson(path, base, { signal } = {}) {
   signal?.addEventListener('abort', onExternalAbort, { once: true });
 
   try {
-    const response = await fetch(`${base}${path}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+    const isPost = method === 'POST';
+    // text/plain keeps helper contributions a CORS "simple request", so no
+    // preflight is needed when the bookmarklet runs on instagram.com.
+    const init = {
+      method,
+      headers: isPost
+        ? { 'Content-Type': 'text/plain', Accept: 'application/json' }
+        : { Accept: 'application/json' },
       signal: controller.signal,
-    });
+    };
+    if (isPost) init.body = typeof body === 'string' ? body : JSON.stringify(body);
+
+    const response = await fetch(`${base}${path}`, init);
     let raw;
     try {
       raw = await response.text();
@@ -334,7 +342,7 @@ export function normalizeScanResponse(payload, requestedUsername) {
     followers,
     following: asCount(payload.following),
     mediaCount: asCount(payload.mediaCount),
-    source: ['own-account', 'oomol', 'manual', 'business-discovery'].includes(payload.source)
+    source: ['own-account', 'oomol', 'manual', 'business-discovery', 'community-cache'].includes(payload.source)
       ? payload.source
       : 'business-discovery',
     retrievedAt: typeof payload.retrievedAt === 'string' ? payload.retrievedAt : null,
@@ -355,4 +363,21 @@ export async function scanAccount(username, signal) {
     throw errorFromPayload(payload, response.status);
   }
   return normalizeScanResponse(payload, username);
+}
+
+/** Share a verified snapshot so the next visitor gets it without a paid API. */
+export async function contributeSnapshot(snapshot, signal) {
+  const { response, payload } = await fetchJson('/contribute', {
+    signal,
+    method: 'POST',
+    body: snapshot,
+  });
+  if (!response.ok || payload?.ok === false) {
+    throw errorFromPayload(payload, response.status);
+  }
+  return {
+    ok: true,
+    saved: Boolean(payload.saved),
+    snapshot: normalizeScanResponse(payload.snapshot, snapshot.username),
+  };
 }

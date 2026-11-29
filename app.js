@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=10';
+} from './comparison.js?v=11';
 import {
   clearHistory,
   deleteAccount,
@@ -16,19 +16,20 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=10';
+} from './database.js?v=11';
 import {
   ApiError,
   DEFAULT_API_BASE,
   checkApiStatus,
   clearApiBaseUrl,
+  contributeSnapshot,
   getApiBaseUrl,
   normalizeManualEntry,
   scanAccount,
   setApiBaseUrl,
   validateUsername,
-} from './instagram-api.js?v=10';
-import { destroyChart, renderFollowersChart } from './charts.js?v=10';
+} from './instagram-api.js?v=11';
+import { destroyChart, renderFollowersChart } from './charts.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -306,6 +307,9 @@ function renderScanResult(saved, comparison, result) {
     notes.push('Source: your connected professional account.');
   } else if (result.source === 'oomol') {
     notes.push('Source: live public profile lookup.');
+  } else if (result.source === 'community-cache') {
+    notes.push('Source: free shared snapshot contributed by the community.');
+    if (result.retrievedAt) notes.push(`Snapshot taken: ${formatDateTime(result.retrievedAt)}.`);
   } else if (!isManual) {
     notes.push('Source: Meta Business Discovery public fields.');
   }
@@ -452,6 +456,12 @@ async function persistScan(result) {
   renderScanResult(saved, comparison, result);
   showToast(`Saved scan for @${saved.username}`);
   el.usernameInput.value = '';
+
+  // Share this snapshot with future visitors. Best-effort only: a failed
+  // contribution must never stop the scan from being saved locally.
+  if (result.source !== 'community-cache') {
+    contributeSnapshot(result).catch(() => {});
+  }
 
   if (el.accountView.hidden === false) {
     renderDetails(saved.username);

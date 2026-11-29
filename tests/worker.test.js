@@ -19,8 +19,17 @@ function mockGraph(handler) {
   };
 }
 
-async function get(path, workerEnv = env) {
-  const response = await worker.fetch(new Request(`https://worker.test${path}`), workerEnv);
+async function get(path, workerEnv = env, headers = {}) {
+  const response = await worker.fetch(new Request(`https://worker.test${path}`, { headers }), workerEnv);
+  return { response, body: await response.json() };
+}
+
+async function post(path, body, workerEnv = env, headers = {}) {
+  const response = await worker.fetch(new Request(`https://worker.test${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain', ...headers },
+    body: JSON.stringify(body),
+  }), workerEnv);
   return { response, body: await response.json() };
 }
 
@@ -219,6 +228,44 @@ test('OOMOL insufficient credit gets a top-up hint', async () => {
   assert.equal(response.status, 402);
   assert.equal(body.code, 'OOMOL_INSUFFICIENT_CREDIT');
   assert.match(body.hint, /console\.oomol\.com/);
+});
+
+test('browser helper snapshots are reused by later scans', async () => {
+  const ip = { 'CF-Connecting-IP': 'helper-test-ip' };
+  const contribution = await post('/contribute', {
+    username: '@HelperUser',
+    followers: 12345,
+    following: 678,
+    displayName: 'Helper User',
+    profilePictureUrl: 'https://scontent-iad6-1.cdninstagram.com/v/t51.2885-19/a.jpg',
+  }, oomolEnv, ip);
+
+  assert.equal(contribution.response.status, 200);
+  assert.equal(contribution.body.saved, true);
+  assert.equal(contribution.body.snapshot.username, 'HelperUser');
+  assert.equal(contribution.body.snapshot.source, 'community-cache');
+
+  globalThis.fetch = async () => { throw new Error('Cached scans must not call a paid provider'); };
+
+  const scan = await get('/scan?username=helperuser', oomolEnv, ip);
+  assert.equal(scan.response.status, 200);
+  assert.equal(scan.body.source, 'community-cache');
+  assert.equal(scan.body.followers, 12345);
+  assert.equal(scan.body.following, 678);
+
+  const cached = await get('/cached?username=helperuser', oomolEnv, ip);
+  assert.equal(cached.body.found, true);
+  assert.equal(cached.body.snapshot.displayName, 'Helper User');
+});
+
+test('browser helper contributions require a real follower count', async () => {
+  const { response, body } = await post('/contribute', {
+    username: 'helperuser2',
+    followers: 'about 100',
+  }, oomolEnv, { 'CF-Connecting-IP': 'helper-invalid-ip' });
+
+  assert.equal(response.status, 400);
+  assert.equal(body.code, 'INVALID_COUNT');
 });
 
 test('avatar endpoint proxies Instagram CDN images for the browser', async () => {

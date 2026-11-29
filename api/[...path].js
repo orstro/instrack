@@ -1,9 +1,10 @@
 /**
  * Vercel serverless entry point for /api/*.
  *
- * The frontend calls same-origin /api/health, /api/scan and /api/avatar.
- * Credentials come from Vercel environment variables and never reach the
- * browser. The shared handler is the same one used by the Cloudflare Worker.
+ * The frontend calls same-origin /api/health, /api/scan, /api/avatar,
+ * /api/contribute and /api/cached. Credentials come from Vercel environment
+ * variables and never reach the browser. The shared handler is the same one
+ * used by the Cloudflare Worker.
  */
 import { handleRequest } from '../lib/api.js';
 
@@ -23,9 +24,25 @@ function toWebHeaders(reqHeaders = {}) {
 export default async function handler(req, res) {
   const host = req.headers?.host || 'localhost';
   const url = new URL(req.url || '/', `https://${host}`);
+  const method = req.method || 'GET';
+
+  let body;
+  if (method !== 'GET' && method !== 'HEAD') {
+    if (typeof req.body === 'string') {
+      body = req.body;
+    } else if (req.body && typeof req.body === 'object') {
+      body = JSON.stringify(req.body);
+    } else {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      body = Buffer.concat(chunks).toString('utf8');
+    }
+  }
+
   const request = new Request(url, {
-    method: req.method || 'GET',
+    method,
     headers: toWebHeaders(req.headers),
+    body: body || undefined,
   });
 
   // Public fallback key so every visitor can use the site without extra setup.

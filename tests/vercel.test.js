@@ -41,6 +41,26 @@ test('the Vercel function serves the same-origin health endpoint', async () => {
   }
 });
 
+test('the Vercel function accepts bookmarklet contributions', async () => {
+  const res = responseMock();
+  await handler({
+    url: '/api/contribute',
+    method: 'POST',
+    headers: {
+      host: 'instrack.example.vercel.app',
+      origin: 'https://www.instagram.com',
+      'content-type': 'text/plain',
+    },
+    body: JSON.stringify({ username: 'vercelhelper', followers: 99, following: 12 }),
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  const payload = JSON.parse(Buffer.from(res.body).toString('utf8'));
+  assert.equal(payload.saved, true);
+  assert.equal(payload.snapshot.followers, 99);
+  assert.equal(payload.snapshot.source, 'community-cache');
+});
+
 test('the Vercel function validates usernames before calling a provider', async () => {
   const res = responseMock();
   await handler({

@@ -7,7 +7,7 @@
 #   npx wrangler secret put IG_USER_ID
 
 name = "instrack-api"
-main = "worker.js"
+main = "index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
@@ -17,6 +17,12 @@ ALLOWED_ORIGIN = "*"
 
 # Optional. Defaults to v27.0. Only used by the Meta fallback.
 # API_VERSION = "v27.0"
+
+# Optional free shared cache for browser-helper snapshots.
+# Create one with: npx wrangler kv namespace create INSTRACK_SNAPSHOTS
+# [[kv_namespaces]]
+# binding = "LOOKUP_CACHE"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
 # NEVER put OOMOL_API_KEY, META_ACCESS_TOKEN or IG_USER_ID in this file.
 # They are secrets.
