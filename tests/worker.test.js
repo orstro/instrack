@@ -206,6 +206,21 @@ test('OOMOL errors are mapped and secrets are redacted', async () => {
   assert.match(body.message, /redacted/i);
 });
 
+test('OOMOL insufficient credit gets a top-up hint', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: false,
+    error: {
+      code: 'OOMOL_INSUFFICIENT_CREDIT',
+      message: 'Insufficient balance to complete the task.',
+    },
+  }), { status: 402, headers: { 'Content-Type': 'application/json' } });
+
+  const { response, body } = await get('/scan?username=example', oomolEnv);
+  assert.equal(response.status, 402);
+  assert.equal(body.code, 'OOMOL_INSUFFICIENT_CREDIT');
+  assert.match(body.hint, /console\.oomol\.com/);
+});
+
 test('avatar endpoint proxies Instagram CDN images for the browser', async () => {
   globalThis.fetch = async (url) => {
     assert.match(String(url), /cdninstagram\.com/);

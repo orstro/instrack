@@ -127,6 +127,7 @@ The tests cover username validation, comparison states, response normalization, 
 | `AUTH_ERROR` | The backend credential expired or lacks access. Renew the secret. |
 | `UNSUPPORTED_ACCOUNT` | Profile is private, age-gated, or could not be found. |
 | `RATE_LIMITED` | Too many scans in a short period. Wait a minute. |
+| `OOMOL_INSUFFICIENT_CREDIT` | The OOMOL account has no credit left. Top it up at <https://console.oomol.com>. |
 | `STAT_UNAVAILABLE` | The provider omitted the follower count; nothing was saved. |
 | `NETWORK_ERROR` | Backend offline or unreachable (after one retry on the default Worker). |
 | `WRONG_URL` | An advanced custom backend URL points at a webpage instead of the API. |
