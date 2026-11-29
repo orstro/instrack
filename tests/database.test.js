@@ -61,3 +61,11 @@ test('clear history removes every account and scan', async () => {
   assert.equal((await db.getAccounts()).length, 0);
   assert.equal((await db.getAllScans()).length, 0);
 });
+
+test('manually entered counts are saved with their real source', async () => {
+  await db.saveScan({ username: 'manualuser', followers: 500, following: null, source: 'manual' });
+  const latest = await db.getLatestScan('manualuser');
+  assert.equal(latest.source, 'manual');
+  assert.equal(latest.followers, 500);
+  assert.equal(latest.following, null);
+});

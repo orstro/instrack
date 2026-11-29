@@ -4,6 +4,8 @@ import {
   ApiError,
   checkApiStatus,
   getApiBaseUrl,
+  hasExplicitApiBase,
+  normalizeManualEntry,
   normalizeScanResponse,
   normalizeUsername,
   setApiBaseUrl,
@@ -66,6 +68,39 @@ test('a webpage at the backend URL produces a clear error', async () => {
     assert.match(status.message, /Worker URL/i);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test('manual entry is clearly labelled and keeps user-provided numbers', () => {
+  const scan = normalizeManualEntry({ username: '@example', followers: '12451', following: '839' });
+  assert.equal(scan.source, 'manual');
+  assert.equal(scan.followers, 12451);
+  assert.equal(scan.following, 839);
+  assert.equal(scan.profilePictureUrl, null);
+  assert.match(scan.unavailable.profilePicture, /not available/i);
+});
+
+test('manual entry leaves blank statistics unknown and rejects bad counts', () => {
+  const scan = normalizeManualEntry({ username: 'example', followers: '0', following: '' });
+  assert.equal(scan.followers, 0);
+  assert.equal(scan.following, null);
+  assert.match(scan.unavailable.following, /not entered/i);
+  assert.throws(() => normalizeManualEntry({ username: 'example', followers: '-5' }), /whole number/i);
+  assert.throws(() => normalizeManualEntry({ username: 'bad name', followers: '5' }), /letters/i);
+});
+
+test('explicit backend URL detection ignores the website address', () => {
+  const originalWindow = globalThis.window;
+  let stored = null;
+  globalThis.window = { localStorage: { getItem: () => stored } };
+  try {
+    assert.equal(hasExplicitApiBase(), false);
+    stored = 'https://worker.example.com';
+    assert.equal(hasExplicitApiBase(), true);
+    stored = 'https://orstro.github.io/instrack/';
+    assert.equal(hasExplicitApiBase(), false);
+  } finally {
+    globalThis.window = originalWindow;
   }
 });
 

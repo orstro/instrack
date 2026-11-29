@@ -15,6 +15,16 @@ InstaTrack uses the **Meta Instagram Graph API only**. This matters:
 
 Changes are **numerical differences between saved scans**. A `+12 followers` result is not a list of new followers and the UI says so.
 
+## Use it without an API (works for everyone)
+
+Meta requires a server-side token, so a public static site cannot scan arbitrary accounts for visitors by default. Instead of showing an API error, the app offers an honest manual path:
+
+1. Enter a username and tap **Scan account**.
+2. With no backend configured, the **manual entry** panel opens automatically.
+3. Type the follower/following numbers you see on the Instagram profile and save.
+
+Manual entries are always labelled “entered manually — not fetched from the Meta API”. Blank fields stay `Unknown`. They are saved, compared and charted exactly like API scans, so anyone can use the tracker immediately. If a Cloudflare Worker is configured, the same button performs a real API scan instead.
+
 ## Architecture
 
 ```

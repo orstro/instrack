@@ -90,6 +90,16 @@ export function getApiBaseUrl() {
   }
 }
 
+/** True only when someone has explicitly configured a backend URL. */
+export function hasExplicitApiBase() {
+  try {
+    const stored = browserStorage()?.getItem(STORAGE_KEY);
+    return Boolean(stored && stored.trim() && !/github\.io/i.test(stored));
+  } catch {
+    return false;
+  }
+}
+
 export function setApiBaseUrl(value) {
   const trimmed = String(value ?? '').trim().replace(/\/+$/, '');
   if (!trimmed) {
@@ -222,6 +232,40 @@ function asUrl(value) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Build a scan from numbers the visitor read on the Instagram profile.
+ * This is never presented as an API result: the source is 'manual' and no
+ * statistics are invented when a field is left blank.
+ */
+export function normalizeManualEntry({ username, followers, following } = {}) {
+  const validation = validateUsername(username);
+  if (!validation.ok) {
+    throw new ApiError('INVALID_USERNAME', validation.error);
+  }
+
+  const followerCount = asCount(followers);
+  if (followerCount === null) {
+    throw new ApiError('INVALID_COUNT', 'Enter a follower count as a whole number (0 or more).');
+  }
+
+  const followingCount = asCount(following);
+
+  return {
+    username: validation.username,
+    displayName: null,
+    profilePictureUrl: null,
+    followers: followerCount,
+    following: followingCount,
+    mediaCount: null,
+    source: 'manual',
+    retrievedAt: null,
+    unavailable: {
+      following: followingCount === null ? 'Following count was not entered.' : '',
+      profilePicture: 'Profile picture is not available for manually entered accounts.',
+    },
+  };
 }
 
 /**

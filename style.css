@@ -194,6 +194,22 @@ html[data-theme="dark"] .button-primary { color: #1a1015; }
 .input-row:focus-within { border-color: var(--accent); }
 .input-row input::placeholder { color: var(--muted); }
 
+/* Manual entry — a real, clearly labelled alternative when no API is connected */
+.manual-panel {
+  margin-top: 14px; padding: 14px 18px; border-radius: 14px;
+  border: 1px dashed var(--border); background: var(--panel);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.manual-panel summary { cursor: pointer; font-weight: 650; color: var(--muted); }
+.manual-panel summary::marker { color: var(--accent); }
+.manual-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.manual-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; flex: 1; min-width: 0; }
+.manual-fields label { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; font-weight: 650; color: var(--muted); }
+.manual-fields input {
+  width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--panel-strong); color: var(--text);
+}
+
 .spinner {
   width: 17px; height: 17px; border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.45); border-top-color: #fff;
@@ -332,6 +348,8 @@ td a { font-weight: 650; }
   .input-row { flex-wrap: wrap; padding: 8px; }
   .input-row input { flex-basis: calc(100% - 40px); min-height: 48px; }
   .input-row .button { width: 100%; }
+  .manual-fields { grid-template-columns: 1fr; }
+  .manual-form .button { width: 100%; }
   .account-grid, .stat-grid { grid-template-columns: 1fr; }
   .section { margin-top: 28px; }
   .section-heading { align-items: flex-start; }
