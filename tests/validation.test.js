@@ -12,6 +12,7 @@ import {
   normalizeManualEntry,
   normalizeScanResponse,
   normalizeUsername,
+  parseSharedProfileFromSearch,
   setApiBaseUrl,
   validateUsername,
 } from '../instagram-api.js';
@@ -306,6 +307,29 @@ test('contributions use a GET query string and mirror to the Worker', async () =
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('extension handoff parses a saved profile from the URL', () => {
+  const payload = {
+    ok: true,
+    username: 'handoffuser',
+    followers: 9876,
+    following: 123,
+    mediaCount: 45,
+    displayName: 'Handoff User',
+    profilePictureUrl: null,
+    source: 'community-cache',
+    retrievedAt: '2026-11-29T22:00:00.000Z',
+  };
+  const search = '?profile=' + encodeURIComponent(JSON.stringify(payload));
+
+  const scan = parseSharedProfileFromSearch(search);
+  assert.equal(scan.username, 'handoffuser');
+  assert.equal(scan.followers, 9876);
+  assert.equal(scan.source, 'community-cache');
+  assert.equal(scan.retrievedAt, payload.retrievedAt);
+  assert.equal(parseSharedProfileFromSearch('?profile=not-json'), null);
+  assert.equal(parseSharedProfileFromSearch(''), null);
 });
 
 test('normalizes real API values and keeps unavailable fields null', () => {

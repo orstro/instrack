@@ -26,7 +26,7 @@ It never sends your password, cookies, messages or private data.
 1. Open an Instagram profile, for example `https://www.instagram.com/end2pluto/`.
 2. Click the extension icon.
 3. Click **Save this profile**. There is no API field or setup — the button uses the InstaTrack backend automatically.
-4. Open InstaTrack and find the username. The saved snapshot loads instantly.
+4. The popup opens InstaTrack with your saved profile already loaded. You can also open InstaTrack later and find the username.
 
 If the popup says “Refresh the Instagram tab”, reload that tab and click save again. Content scripts are injected when the page loads.
 

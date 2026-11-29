@@ -65,7 +65,17 @@
         return;
       }
 
-      setStatus('Saved @' + scraped.data.username + '. Everyone can scan it for free.', false);
+      // Serverless caches are per-instance, so hand the saved snapshot to the
+      // website directly. This guarantees the person who saved it sees it.
+      var snapshot = payload.snapshot || scraped.data;
+      var viewUrl = 'https://instrack.vercel.app/?profile='
+        + encodeURIComponent(JSON.stringify(snapshot)) + '#/';
+      setStatus('Saved @' + scraped.data.username + '. Opening InstaTrack…', false);
+      try {
+        await chrome.tabs.create({ url: viewUrl });
+      } catch (error) {
+        setStatus('Saved @' + scraped.data.username + '. Open InstaTrack to view it.', false);
+      }
     } catch (error) {
       setStatus(error.message || 'Unexpected error.', true);
     } finally {

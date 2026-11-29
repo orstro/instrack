@@ -354,6 +354,33 @@ export function normalizeScanResponse(payload, requestedUsername) {
 }
 
 /**
+ * Read the snapshot handed off by the browser extension.
+ * Serverless caches are per-instance, so this URL payload guarantees the
+ * person who just saved a profile sees it immediately on the website.
+ */
+export function parseSharedProfileFromSearch(search = '') {
+  const raw = new URLSearchParams(search).get('profile');
+  if (!raw) return null;
+
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!payload || !validateUsername(payload.username).ok) return null;
+
+  try {
+    const snapshot = normalizeScanResponse(payload, payload.username);
+    snapshot.source = 'community-cache';
+    snapshot.retrievedAt = typeof payload.retrievedAt === 'string' ? payload.retrievedAt : null;
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Look for a free shared snapshot before asking a paid provider.
  * The browser can check both the same-origin Vercel function and the direct
  * Worker, so a Cloudflare KV cache still works while the site is on Vercel.

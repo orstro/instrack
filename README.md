@@ -94,7 +94,7 @@ Chart.js is loaded from a CDN; everything else is local.
 
 ## Use the tracker
 
-1. Install the free extension, open an Instagram profile, and click **Save this profile**.
+1. Install the free extension, open an Instagram profile, and click **Save this profile**. It opens InstaTrack with that snapshot already loaded.
 2. Enter that username on the site and tap **Find profile**. If nothing is saved yet, the site links back to the extension.
 3. Open an account card to see its chart and complete scan history.
 4. Export JSON or CSV, delete one account, or clear all history from the dashboard.

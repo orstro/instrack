@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=13';
+} from './comparison.js?v=15';
 import {
   clearHistory,
   deleteAccount,
@@ -16,14 +16,15 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=13';
+} from './database.js?v=15';
 import {
   ApiError,
   getApiBaseUrl,
   getSharedSnapshot,
+  parseSharedProfileFromSearch,
   validateUsername,
-} from './instagram-api.js?v=13';
-import { destroyChart, renderFollowersChart } from './charts.js?v=13';
+} from './instagram-api.js?v=15';
+import { destroyChart, renderFollowersChart } from './charts.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -621,6 +622,22 @@ function bindEvents() {
   window.addEventListener('hashchange', () => { route(); });
 }
 
+/** Load the snapshot the extension handed off in the URL. */
+async function loadSharedProfileFromUrl() {
+  const shared = parseSharedProfileFromSearch(window.location.search);
+  if (!shared) return;
+
+  try {
+    await persistScan(shared);
+  } catch (error) {
+    showToast(error?.message || 'Could not save the shared profile.', true);
+  }
+
+  const clean = new URL(window.location.href);
+  clean.searchParams.delete('profile');
+  window.history.replaceState({}, '', clean.pathname + clean.search + clean.hash);
+}
+
 async function init() {
   initTheme();
   bindEvents();
@@ -630,6 +647,7 @@ async function init() {
     showToast(error?.message || 'Could not open local storage.', true);
   }
   await route();
+  await loadSharedProfileFromUrl();
 }
 
 init();
