@@ -117,7 +117,10 @@ function setBusy(busy, text = '') {
 function avatarHtml(username, url, extraClass = '') {
   const safeName = esc(username);
   if (url) {
-    return `<img class="avatar ${extraClass}" src="${esc(url)}" alt="${safeName} profile picture" loading="lazy" referrerpolicy="no-referrer">`;
+    // Instagram CDN sends Cross-Origin-Resource-Policy: same-origin, so the
+    // browser cannot hotlink it. Fetch it through our Worker instead.
+    const proxied = `${getApiBaseUrl()}/avatar?url=${encodeURIComponent(url)}`;
+    return `<img class="avatar ${extraClass}" src="${esc(proxied)}" alt="${safeName} profile picture" referrerpolicy="no-referrer">`;
   }
   return `<div class="avatar avatar-placeholder ${extraClass}" aria-hidden="true">${esc(String(username).charAt(0).toUpperCase())}</div>`;
 }

@@ -231,6 +231,20 @@ function profileUrl(value) {
   }
 }
 
+/** Instagram CDN images set CORP: same-origin, so browsers cannot hotlink them. */
+function avatarTarget(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:') return null;
+    if (!/(^|\.)cdninstagram\.com$/i.test(url.hostname) && !/(^|\.)fbcdn\.net$/i.test(url.hostname)) {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 async function optionalGraphRequest(query, env) {
   try {
     return await graphRequest(query, env);
@@ -391,6 +405,49 @@ async function handleOomolScan(username, request, env, corsHeaders) {
   return json(result, 200, corsHeaders);
 }
 
+async function handleAvatar(url, request, env, corsHeaders) {
+  const target = avatarTarget(url.searchParams.get('url'));
+  if (!target) {
+    throw new ApiFault(
+      'INVALID_AVATAR_URL',
+      'Only Instagram CDN profile images can be proxied.',
+      '',
+      400,
+    );
+  }
+
+  enforceRateLimit(request);
+
+  let upstream;
+  try {
+    upstream = await fetch(target, {
+      headers: { Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8' },
+      cf: { cacheTtl: 86400 },
+    });
+  } catch {
+    throw new ApiFault('AVATAR_UNAVAILABLE', 'The profile image could not be fetched.', '', 502);
+  }
+
+  if (!upstream.ok) {
+    throw new ApiFault('AVATAR_UNAVAILABLE', 'The profile image is not available.', '', 404);
+  }
+
+  const type = String(upstream.headers.get('Content-Type') || 'image/jpeg').split(';')[0].trim();
+  if (!/^image\//i.test(type)) {
+    throw new ApiFault('AVATAR_UNAVAILABLE', 'The profile image response was not an image.', '', 502);
+  }
+
+  return new Response(await upstream.arrayBuffer(), {
+    status: 200,
+    headers: {
+      'Content-Type': type,
+      'Cache-Control': 'public, max-age=86400',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      ...corsHeaders,
+    },
+  });
+}
+
 async function handleScan(url, request, env, corsHeaders) {
   const validation = validateUsername(url.searchParams.get('username'));
   if (!validation.ok) {
@@ -437,6 +494,10 @@ export default {
 
       if (url.pathname === '/scan' || url.pathname === '/api/scan') {
         return await handleScan(url, request, env, cors.headers);
+      }
+
+      if (url.pathname === '/avatar' || url.pathname === '/api/avatar') {
+        return await handleAvatar(url, request, env, cors.headers);
       }
 
       return failure(new ApiFault('NOT_FOUND', 'Unknown endpoint.', '', 404), cors.headers);

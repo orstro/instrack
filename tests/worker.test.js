@@ -203,3 +203,34 @@ test('OOMOL errors are mapped and secrets are redacted', async () => {
   assert.equal(JSON.stringify(body).includes('api-test-secret'), false);
   assert.match(body.message, /redacted/i);
 });
+
+test('avatar endpoint proxies Instagram CDN images for the browser', async () => {
+  globalThis.fetch = async (url) => {
+    assert.match(String(url), /cdninstagram\.com/);
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+      status: 200,
+      headers: { 'Content-Type': 'image/jpeg' },
+    });
+  };
+
+  const target = 'https://scontent-iad6-1.cdninstagram.com/v/t51.2885-19/a.jpg?stp=abc';
+  const response = await worker.fetch(
+    new Request(`https://worker.test/avatar?url=${encodeURIComponent(target)}`),
+    { ALLOWED_ORIGIN: '*' },
+  );
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Content-Type'), /image\/jpeg/);
+  assert.equal(response.headers.get('Cross-Origin-Resource-Policy'), 'cross-origin');
+  assert.equal(await response.arrayBuffer().then((buffer) => buffer.byteLength), 3);
+});
+
+test('avatar endpoint refuses non-CDN URLs', async () => {
+  globalThis.fetch = async () => { throw new Error('fetch should not be called'); };
+  const response = await worker.fetch(
+    new Request(`https://worker.test/avatar?url=${encodeURIComponent('https://example.com/a.jpg')}`),
+    { ALLOWED_ORIGIN: '*' },
+  );
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.equal(body.code, 'INVALID_AVATAR_URL');
+});
