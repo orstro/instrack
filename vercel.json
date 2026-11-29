@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "https://instrack-api.candle-hyphen.workers.dev/$1"
+      "source": "/api/:path*",
+      "destination": "https://instrack-api.candle-hyphen.workers.dev/:path*"
     }
   ]
 }
