@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=4';
+} from './comparison.js?v=5';
 import {
   clearHistory,
   deleteAccount,
@@ -16,7 +16,7 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=4';
+} from './database.js?v=5';
 import {
   ApiError,
   DEFAULT_API_BASE,
@@ -26,8 +26,8 @@ import {
   scanAccount,
   setApiBaseUrl,
   validateUsername,
-} from './instagram-api.js?v=4';
-import { destroyChart, renderFollowersChart } from './charts.js?v=4';
+} from './instagram-api.js?v=5';
+import { destroyChart, renderFollowersChart } from './charts.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -582,6 +582,10 @@ async function refreshApiStatus() {
   state.api = status;
   const ready = Boolean(status.ok && status.configured);
   el.apiBanner.hidden = ready;
+  // Keep the config entry point available: the unreachable-backend message
+  // tells visitors to check their Worker URL, so the control must be visible.
+  el.apiSettingsBtn.hidden = false;
+  el.apiBannerConfigure.hidden = ready;
   if (!ready) {
     el.apiBannerText.textContent = !status.ok
       ? `The lookup service is unreachable: ${status.message || 'Try again in a moment.'}`
@@ -648,7 +652,7 @@ function bindEvents() {
   el.apiDefaultBtn.addEventListener('click', () => {
     clearApiBaseUrl();
     closeApiDialog();
-    showToast('Using same-origin API endpoint');
+    showToast('Using the default backend');
     refreshApiStatus();
   });
   el.apiDialogForm.addEventListener('submit', (event) => {

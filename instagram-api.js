@@ -119,11 +119,16 @@ export function clearApiBaseUrl() {
   return DEFAULT_API_BASE;
 }
 
-function endpoint(path) {
-  return `${getApiBaseUrl()}${path}`;
-}
+/**
+ * Make one request against an explicit base URL. Kept separate from fetchJson
+ * so a dead custom URL can be retried on the public Worker without silently
+ * overwriting the visitor's saved setting.
+ */
+async function requestJson(path, base, { signal } = {}) {
+  if (signal?.aborted) {
+    throw new ApiError('ABORTED', 'The request was cancelled.', 'Try again.');
+  }
 
-async function fetchJson(path, { signal } = {}) {
   const controller = new AbortController();
   const timer = typeof setTimeout === 'function'
     ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -132,7 +137,7 @@ async function fetchJson(path, { signal } = {}) {
   signal?.addEventListener('abort', onExternalAbort, { once: true });
 
   try {
-    const response = await fetch(endpoint(path), {
+    const response = await fetch(`${base}${path}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: controller.signal,
@@ -141,7 +146,10 @@ async function fetchJson(path, { signal } = {}) {
     let raw;
     try {
       raw = await response.text();
-    } catch {
+    } catch (error) {
+      if (error?.name === 'AbortError') {
+        throw new ApiError('TIMEOUT', 'The scan took too long and was cancelled.', 'Try again in a moment.');
+      }
       throw new ApiError('BAD_RESPONSE', 'The backend returned an unreadable response.', 'Check the Worker URL in API settings.', response.status);
     }
 
@@ -180,6 +188,21 @@ async function fetchJson(path, { signal } = {}) {
   } finally {
     if (timer) clearTimeout(timer);
     signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+async function fetchJson(path, options) {
+  const base = getApiBaseUrl();
+  try {
+    return await requestJson(path, base, options);
+  } catch (error) {
+    // A stale custom URL (or a same-origin path with no Worker deployed) should
+    // not break scans. Retry once against the public Worker. The saved URL is
+    // left intact so a temporary outage on a custom backend is not discarded.
+    if (error.code === 'NETWORK_ERROR' && base !== DEFAULT_API_BASE) {
+      return requestJson(path, DEFAULT_API_BASE, options);
+    }
+    throw error;
   }
 }
 

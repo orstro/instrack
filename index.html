@@ -9,7 +9,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,7 +21,7 @@
         <span>Insta<span class="brand-accent">Track</span></span>
       </a>
       <nav class="header-actions" aria-label="Utilities">
-        <button id="apiSettingsBtn" class="icon-button" type="button" aria-label="Lookup settings" title="Lookup settings" hidden>
+        <button id="apiSettingsBtn" class="icon-button" type="button" aria-label="Lookup settings" title="Lookup settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.04a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.96Z"/></svg>
         </button>
         <button id="themeToggle" class="icon-button" type="button" aria-label="Switch to dark mode" title="Toggle light / dark mode">
@@ -154,7 +154,7 @@
              placeholder="https://instrack-api.your-subdomain.workers.dev" autocomplete="off">
       <p id="apiDialogError" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button id="apiDefaultBtn" class="button button-secondary" type="button">Use same origin</button>
+        <button id="apiDefaultBtn" class="button button-secondary" type="button">Use default backend</button>
         <button id="apiSaveBtn" class="button button-primary" type="submit">Save</button>
       </div>
     </form>

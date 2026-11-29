@@ -72,6 +72,70 @@ test('a webpage at the backend URL produces a clear error', async () => {
   }
 });
 
+test('an unreachable custom Worker falls back to the default backend', async () => {
+  const originalWindow = globalThis.window;
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.window = {
+    localStorage: {
+      getItem: () => 'https://old-worker.example.com',
+      removeItem: () => {},
+      setItem: () => {},
+    },
+  };
+  globalThis.fetch = async (url) => {
+    requested.push(url);
+    if (url.startsWith('https://old-worker.example.com')) {
+      throw new TypeError('Failed to fetch');
+    }
+    return new Response(JSON.stringify({ ok: true, configured: true, provider: 'OOMOL Connector' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.ok, true);
+    assert.equal(status.configured, true);
+    assert.deepEqual(requested, [
+      'https://old-worker.example.com/health',
+      `${DEFAULT_API_BASE}/health`,
+    ]);
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('a reachable custom Worker error is reported without falling back', async () => {
+  const originalWindow = globalThis.window;
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.window = {
+    localStorage: {
+      getItem: () => 'https://worker.example.com',
+      removeItem: () => {},
+      setItem: () => {},
+    },
+  };
+  globalThis.fetch = async (url) => {
+    requested.push(url);
+    return new Response(JSON.stringify({ ok: false, code: 'AUTH_ERROR', message: 'Key expired.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.ok, false);
+    assert.equal(status.code, 'AUTH_ERROR');
+    assert.deepEqual(requested, ['https://worker.example.com/health']);
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('manual entry is clearly labelled and keeps user-provided numbers', () => {
   const scan = normalizeManualEntry({ username: '@example', followers: '12451', following: '839' });
   assert.equal(scan.source, 'manual');

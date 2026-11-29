@@ -61,6 +61,8 @@ The Worker includes a best-effort in-memory limit of 15 scans per minute per IP.
 
 The default backend URL is set in `instagram-api.js` (`DEFAULT_API_BASE`). If you deploy your own Worker, update that constant and push. GitHub Pages serves the repository root from the `main` branch.
 
+Visitors can point the app at their own Worker with the gear icon in the header. If a saved URL becomes unreachable, the client retries once against the public default Worker so scans keep working; the custom URL is not discarded. "Use default backend" clears the saved URL.
+
 For local development, any static file server works:
 
 ```bash
@@ -116,7 +118,7 @@ The tests cover username validation, comparison states, response normalization, 
 | `UNSUPPORTED_ACCOUNT` | Profile is private, age-gated, or could not be found. |
 | `RATE_LIMITED` | Too many scans in a short period. Wait a minute. |
 | `STAT_UNAVAILABLE` | The provider omitted the follower count; nothing was saved. |
-| `NETWORK_ERROR` | Backend offline or unreachable. |
+| `NETWORK_ERROR` | Backend offline or unreachable (after one retry on the default Worker). |
 | `WRONG_URL` | An advanced custom backend URL points at a webpage instead of the API. |
 
 Not affiliated with Meta, Instagram or OOMOL.
