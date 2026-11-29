@@ -133,6 +133,27 @@ test('a same-origin page without the Vercel rewrite falls back to the Worker', a
   }
 });
 
+test('a Vercel login screen is reported instead of falling back to the Worker', async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async (url) => {
+    requested.push(url);
+    return new Response(
+      '<!doctype html><html data-dpl-id="dpl_123"><head><title>Login - Vercel</title></head></html>',
+      { status: 200, headers: { 'Content-Type': 'text/html' } },
+    );
+  };
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.ok, false);
+    assert.equal(status.code, 'VERCEL_PROTECTED');
+    assert.match(status.message, /Deployment Protection/i);
+    assert.deepEqual(requested, ['/api/health']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('a reachable custom Worker error is reported without falling back', async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;

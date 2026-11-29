@@ -161,6 +161,14 @@ async function requestJson(path, base, { signal } = {}) {
     } catch {
       const contentType = response.headers.get('content-type') || '';
       const looksLikeWebpage = /^\s*</.test(raw) || /html/i.test(contentType);
+      if (/login\s*-\s*vercel/i.test(raw) || /data-dpl-id=/i.test(raw)) {
+        throw new ApiError(
+          'VERCEL_PROTECTED',
+          'The Vercel deployment is behind a login screen.',
+          'Turn off Deployment Protection (Vercel Authentication / Password Protection) for the project, then reload.',
+          response.status,
+        );
+      }
       if (looksLikeWebpage) {
         throw new ApiError(
           'WRONG_URL',
