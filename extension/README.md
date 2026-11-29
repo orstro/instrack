@@ -25,8 +25,8 @@ It never sends your password, cookies, messages or private data.
 
 1. Open an Instagram profile, for example `https://www.instagram.com/end2pluto/`.
 2. Click the extension icon.
-3. Click **Save this profile**.
-4. Open InstaTrack and scan the username. The shared snapshot is used before any paid provider.
+3. Click **Save this profile**. There is no API field or setup — the button uses the InstaTrack backend automatically.
+4. Open InstaTrack and find the username. The saved snapshot loads instantly.
 
 If the popup says “Refresh the Instagram tab”, reload that tab and click save again. Content scripts are injected when the page loads.
 
@@ -34,8 +34,8 @@ If the popup says “Refresh the Instagram tab”, reload that tab and click sav
 
 Firefox can load it temporarily from `about:debugging` → **This Firefox** → **Load Temporary Add-on** → select `extension/manifest.json`.
 
-## API address
+## No setup needed
 
-The default API is `https://instrack.vercel.app/api/contribute`. An old saved preview URL is replaced automatically. You can change it in the popup to your own Worker URL if you host the backend elsewhere.
+The popup has one button. It always saves to the InstaTrack backend at `https://instrack.vercel.app/api/contribute`; visitors do not enter or change any API address.
 
-After updating these files, click **Reload** on the extension card in `chrome://extensions` so the new popup code and host permission take effect.
+After updating these files, click **Reload** on the extension card in `chrome://extensions` so the new popup code takes effect.

@@ -8,9 +8,7 @@
   "host_permissions": [
     "https://www.instagram.com/*",
     "https://instagram.com/*",
-    "https://instrack.vercel.app/*",
-    "https://instrack-276lxeevo-theend72s-projects.vercel.app/*",
-    "https://instrack-api.candle-hyphen.workers.dev/*"
+    "https://instrack.vercel.app/*"
   ],
   "content_scripts": [
     {

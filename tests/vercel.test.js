@@ -83,6 +83,29 @@ test('the Vercel function accepts GET contributions from the extension', async (
   assert.equal(payload.snapshot.displayName, 'Vercel Helper');
 });
 
+test('the Vercel function protects the admin snapshot list', async () => {
+  const previousKey = process.env.ADMIN_KEY;
+  process.env.ADMIN_KEY = 'vercel-admin-test';
+  const res = responseMock();
+  try {
+    await handler({
+      url: '/api/admin/snapshots',
+      method: 'GET',
+      headers: {
+        host: 'instrack.vercel.app',
+        'x-admin-key': 'vercel-admin-test',
+      },
+    }, res);
+    assert.equal(res.statusCode, 200);
+    const payload = JSON.parse(Buffer.from(res.body).toString('utf8'));
+    assert.equal(payload.ok, true);
+    assert.ok(Array.isArray(payload.snapshots));
+  } finally {
+    if (previousKey === undefined) delete process.env.ADMIN_KEY;
+    else process.env.ADMIN_KEY = previousKey;
+  }
+});
+
 test('the Vercel function validates usernames before calling a provider', async () => {
   const res = responseMock();
   await handler({

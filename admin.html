@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Private InstaTrack admin page.">
+  <title>Admin — InstaTrack</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=7">
+  <style>
+    .admin-wrap { max-width: 1000px; margin: 0 auto; padding: 32px 20px 72px; }
+    .admin-card { background: var(--card-bg, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 18px; padding: 28px; box-shadow: 0 12px 32px rgba(0,0,0,.06); }
+    .admin-card h1 { margin-top: 4px; }
+    .admin-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
+    .admin-toolbar .spacer { flex: 1; }
+    .admin-status { color: var(--muted); font-size: .9rem; }
+    .admin-form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .admin-form input { flex: 1 1 260px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border, #d1d5db); border-radius: 10px; background: var(--input-bg, #fff); color: inherit; }
+    .admin-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .admin-table th, .admin-table td { padding: 10px 12px; border-bottom: 1px solid var(--border, #e5e7eb); text-align: left; vertical-align: top; }
+    .admin-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .admin-table img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+    .admin-empty { padding: 28px; text-align: center; color: var(--muted); }
+    @media (max-width: 680px) { .admin-table { font-size: .82rem; } .admin-table th, .admin-table td { padding: 8px; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./" aria-label="InstaTrack home">
+        <img src="assets/logo.svg" alt="" width="32" height="32">
+        <span>Insta<span class="brand-accent">Track</span></span>
+      </a>
+      <nav class="header-actions" aria-label="Utilities">
+        <a class="button button-secondary button-small" href="./">Back to tracker</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="admin-wrap">
+    <div class="admin-card">
+      <span class="eyebrow">Private</span>
+      <h1>Shared snapshots</h1>
+      <p>Profiles saved by the browser extension and bookmarklet. This page is not linked from the main site.</p>
+
+      <form id="loginForm" class="admin-form">
+        <label class="sr-only" for="adminKey">Admin key</label>
+        <input id="adminKey" type="password" autocomplete="off" spellcheck="false" placeholder="Admin key" required>
+        <button class="button button-primary" type="submit">Unlock</button>
+      </form>
+
+      <div id="adminPanel" hidden>
+        <div class="admin-toolbar">
+          <strong id="adminCount"></strong>
+          <span class="spacer"></span>
+          <button id="refreshBtn" class="button button-secondary button-small" type="button">Refresh</button>
+          <button id="logoutBtn" class="button button-ghost button-small" type="button">Log out</button>
+        </div>
+        <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
+        <div id="snapshotList"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    var API = 'https://instrack.vercel.app/api/admin/snapshots';
+    var STORAGE_KEY = 'instrack.adminKey';
+
+    var loginForm = document.getElementById('loginForm');
+    var adminKeyInput = document.getElementById('adminKey');
+    var adminPanel = document.getElementById('adminPanel');
+    var adminCount = document.getElementById('adminCount');
+    var adminStatus = document.getElementById('adminStatus');
+    var snapshotList = document.getElementById('snapshotList');
+    var refreshBtn = document.getElementById('refreshBtn');
+    var logoutBtn = document.getElementById('logoutBtn');
+
+    function esc(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
+      });
+    }
+
+    function formatDate(value) {
+      var stamp = Date.parse(value || '');
+      return Number.isFinite(stamp) ? new Date(stamp).toLocaleString() : 'Unknown';
+    }
+
+    function showLogin(message, isError) {
+      adminPanel.hidden = true;
+      loginForm.hidden = false;
+      adminStatus.textContent = message || '';
+      adminStatus.style.color = isError ? '#b91c1c' : '';
+    }
+
+    function render(payload) {
+      adminCount.textContent = payload.count + ' snapshot' + (payload.count === 1 ? '' : 's');
+      if (!payload.snapshots.length) {
+        snapshotList.innerHTML = '<div class="admin-empty">No snapshots have been saved yet.</div>';
+        return;
+      }
+      snapshotList.innerHTML = '<table class="admin-table"><thead><tr>' +
+        '<th>Username</th><th>Name</th><th>Followers</th><th>Following</th><th>Posts</th><th>Saved</th>' +
+        '</tr></thead><tbody>' + payload.snapshots.map(function (item) {
+          var avatar = item.profilePictureUrl
+            ? '<img src="' + esc('https://instrack.vercel.app/api/avatar?url=' + encodeURIComponent(item.profilePictureUrl)) + '" alt=""> '
+            : '';
+          return '<tr>' +
+            '<td>' + avatar + '@' + esc(item.username) + '</td>' +
+            '<td>' + esc(item.displayName || '') + '</td>' +
+            '<td>' + esc(item.followers) + '</td>' +
+            '<td>' + esc(item.following == null ? 'Unknown' : item.following) + '</td>' +
+            '<td>' + esc(item.mediaCount == null ? 'Unknown' : item.mediaCount) + '</td>' +
+            '<td>' + esc(formatDate(item.contributedAt || item.storedAt)) + '</td>' +
+            '</tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    async function load() {
+      var key = sessionStorage.getItem(STORAGE_KEY);
+      if (!key) {
+        showLogin('');
+        return;
+      }
+      adminStatus.textContent = 'Loading…';
+      adminStatus.style.color = '';
+      try {
+        var response = await fetch(API, {
+          headers: { 'X-Admin-Key': key, Accept: 'application/json' },
+          cache: 'no-store'
+        });
+        var payload = await response.json().catch(function () { return { ok: false, message: 'Invalid response.' }; });
+        if (!response.ok || !payload.ok) {
+          if (response.status === 401) sessionStorage.removeItem(STORAGE_KEY);
+          showLogin(payload.message || 'Could not load snapshots.', true);
+          return;
+        }
+        loginForm.hidden = true;
+        adminPanel.hidden = false;
+        adminStatus.textContent = 'Live shared snapshots.';
+        render(payload);
+      } catch (error) {
+        showLogin('Could not reach the admin API: ' + error.message, true);
+      }
+    }
+
+    loginForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var key = adminKeyInput.value.trim();
+      if (!key) return;
+      sessionStorage.setItem(STORAGE_KEY, key);
+      adminKeyInput.value = '';
+      load();
+    });
+
+    refreshBtn.addEventListener('click', load);
+    logoutBtn.addEventListener('click', function () {
+      sessionStorage.removeItem(STORAGE_KEY);
+      adminKeyInput.value = '';
+      showLogin('Logged out.');
+    });
+
+    load();
+  </script>
+</body>
+</html>

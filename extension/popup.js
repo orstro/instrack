@@ -1,18 +1,8 @@
 (function () {
-  var DEFAULT_API = 'https://instrack.vercel.app/api/contribute';
-  var LEGACY_API = 'https://instrack-276lxeevo-theend72s-projects.vercel.app/api/contribute';
-  var STORAGE_KEY = 'instrack.extension.apiUrl';
+  var API = 'https://instrack.vercel.app/api/contribute';
 
-  var apiInput = document.getElementById('apiUrl');
   var saveBtn = document.getElementById('saveBtn');
   var status = document.getElementById('status');
-
-  try {
-    var stored = String(localStorage.getItem(STORAGE_KEY) || '').trim().replace(/\/+$/, '');
-    apiInput.value = stored && stored !== LEGACY_API ? stored : DEFAULT_API;
-  } catch (error) {
-    apiInput.value = DEFAULT_API;
-  }
 
   function setStatus(text, isError) {
     status.textContent = text;
@@ -21,7 +11,7 @@
 
   // A GET with query parameters has no request body, so Vercel cannot
   // pre-parse it and the browser needs no CORS preflight.
-  function contributionUrl(api, data) {
+  function contributionUrl(data) {
     var params = [];
     function add(name, value) {
       if (value === null || value === undefined || value === '') return;
@@ -33,21 +23,10 @@
     add('mediaCount', data.mediaCount);
     add('displayName', data.displayName);
     add('profilePictureUrl', data.profilePictureUrl);
-    return api + (api.indexOf('?') === -1 ? '?' : '&') + params.join('&');
+    return API + '?' + params.join('&');
   }
 
   saveBtn.addEventListener('click', async function () {
-    var api = apiInput.value.trim().replace(/\/+$/, '');
-    if (!/^https:\/\//i.test(api)) {
-      setStatus('Use a full https:// API address.', true);
-      return;
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, api);
-    } catch (error) {
-      // Storage is optional.
-    }
-
     saveBtn.disabled = true;
     setStatus('Reading the profile…', false);
 
@@ -74,7 +53,7 @@
 
       setStatus('Saving @' + scraped.data.username + '…', false);
 
-      var response = await fetch(contributionUrl(api, scraped.data), {
+      var response = await fetch(contributionUrl(scraped.data), {
         method: 'GET',
         headers: { Accept: 'application/json' },
         cache: 'no-store'

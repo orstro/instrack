@@ -252,6 +252,29 @@ test('browser helpers can contribute with a GET query string', async () => {
   assert.equal(contribution.body.snapshot.source, 'community-cache');
 });
 
+test('admin snapshots are private and list contributed profiles', async () => {
+  const adminEnv = { ...oomolEnv, ADMIN_KEY: 'admin-test-secret' };
+  await post('/contribute', {
+    username: 'adminuser',
+    followers: 5,
+    following: 2,
+  }, adminEnv, { 'CF-Connecting-IP': 'admin-test-ip' });
+
+  const unconfigured = await get('/admin/snapshots', oomolEnv);
+  assert.equal(unconfigured.response.status, 503);
+  assert.equal(unconfigured.body.code, 'ADMIN_NOT_CONFIGURED');
+
+  const wrongKey = await get('/admin/snapshots', adminEnv, { 'X-Admin-Key': 'wrong' });
+  assert.equal(wrongKey.response.status, 401);
+  assert.equal(wrongKey.body.code, 'UNAUTHORIZED');
+
+  const response = await get('/admin/snapshots', adminEnv, { 'X-Admin-Key': 'admin-test-secret' });
+  assert.equal(response.response.status, 200);
+  assert.equal(response.body.ok, true);
+  assert.ok(response.body.count >= 1);
+  assert.ok(response.body.snapshots.some((item) => item.username === 'adminuser'));
+});
+
 test('browser helper snapshots are reused by later scans', async () => {
   const ip = { 'CF-Connecting-IP': 'helper-test-ip' };
   const contribution = await post('/contribute', {

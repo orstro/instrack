@@ -28,12 +28,10 @@ The website never calls a paid lookup. It only reads free shared snapshots throu
 
 The shared handler uses the OOMOL Connector action `unifapi.get_instagram_user` as its primary lookup, mapping the returned public fields into InstaTrack's scan format. An optional Meta Instagram Graph API path remains as a fallback if no OOMOL key is configured.
 
-Required environment variable on Vercel (Project Settings → Environment Variables, for Production/Preview/Development):
+Public lookups no longer need any provider key — visitors only read shared snapshots. The backend variables below are optional for custom/admin use:
 
+- `ADMIN_KEY` — secret for the private `/admin.html` page (do not commit it).
 - `OOMOL_API_KEY` — a personal OOMOL Connector key (`api-…`), created at <https://console.oomol.com/api-key>.
-
-Optional fallback variables:
-
 - `META_ACCESS_TOKEN`
 - `IG_USER_ID`
 
@@ -67,6 +65,12 @@ Deploy the repository root to Vercel with no build command. api/[...path].js ser
 The client checks the same-origin Vercel cache first, then the direct Worker cache. No account, API key or settings screen is needed.
 
 If no snapshot is found for a username, the site says to use the free extension on that Instagram profile and try again.
+
+## Private admin page
+
+`/admin.html` is the owner-only view of snapshots contributed by visitors. It is not linked from the public UI. Set `ADMIN_KEY` in Vercel (Project Settings → Environment Variables), redeploy, then open `/admin.html` and enter that key. The key is kept only in `sessionStorage` for the current browser tab; **Log out** clears it. The page calls `GET /api/admin/snapshots` with `X-Admin-Key`.
+
+Never commit `ADMIN_KEY`. Without it the admin endpoint returns `503 ADMIN_NOT_CONFIGURED`; a wrong key returns `401 UNAUTHORIZED`.
 
 ## Free browser helper
 
@@ -102,6 +106,7 @@ History is stored in IndexedDB on the current device and browser. Refreshing kee
 ```
 instagram-tracker/
 ├── index.html            UI structure
+├── admin.html            private snapshot viewer (/admin.html)
 ├── browser-helper.html    free bookmarklet installer
 ├── extension.html         website install page + extension.zip download
 ├── extension.zip          downloadable extension package
@@ -116,7 +121,7 @@ instagram-tracker/
 ├── api/
 │   └── [...path].js      Vercel serverless function for /api/*
 ├── lib/
-│   └── api.js            shared backend handler (OOMOL lookup, Meta fallback)
+│   └── api.js            shared backend handler (snapshot cache, admin list, optional providers)
 ├── worker/
 │   ├── index.js          optional Cloudflare Worker entry point
 │   └── wrangler.toml.example
