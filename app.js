@@ -8,7 +8,7 @@ import {
   formatDateTime,
   formatDelta,
   formatNumber,
-} from './comparison.js?v=9';
+} from './comparison.js?v=10';
 import {
   clearHistory,
   deleteAccount,
@@ -16,7 +16,7 @@ import {
   getAllScans,
   getScansForAccount,
   saveScan,
-} from './database.js?v=9';
+} from './database.js?v=10';
 import {
   ApiError,
   DEFAULT_API_BASE,
@@ -27,8 +27,8 @@ import {
   scanAccount,
   setApiBaseUrl,
   validateUsername,
-} from './instagram-api.js?v=9';
-import { destroyChart, renderFollowersChart } from './charts.js?v=9';
+} from './instagram-api.js?v=10';
+import { destroyChart, renderFollowersChart } from './charts.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -41,6 +41,7 @@ const el = {
   scanButtonLabel: $('scanButtonLabel'),
   formError: $('formError'),
   scanStatus: $('scanStatus'),
+  manualPanel: $('manualPanel'),
   manualForm: $('manualForm'),
   manualUsername: $('manualUsername'),
   manualFollowers: $('manualFollowers'),
@@ -119,6 +120,15 @@ function showManualError(message) {
 function clearManualError() {
   el.manualError.textContent = '';
   el.manualError.hidden = true;
+}
+
+/** Free fallback: no provider, no credit, no payment — the visitor enters the numbers. */
+function openFreeManualEntry(username) {
+  if (!el.manualPanel) return;
+  el.manualPanel.open = true;
+  el.manualUsername.value = username;
+  el.manualPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.manualUsername.focus({ preventScroll: true });
 }
 
 function setBusy(busy, text = '') {
@@ -477,6 +487,9 @@ async function runScan(input) {
     showToast(message, true);
     if (error?.code === 'API_NOT_CONFIGURED' || error?.code === 'AUTH_ERROR') {
       refreshApiStatus();
+    }
+    if (error?.code === 'OOMOL_INSUFFICIENT_CREDIT') {
+      openFreeManualEntry(validation.username);
     }
   } finally {
     state.scanController = null;
