@@ -17,31 +17,33 @@ Changes are **numerical differences between saved scans**. A `+12 followers` res
 ## Architecture
 
 ```
-Vercel (static frontend) ──same-origin GET /api/*──▶ vercel.json rewrite ──▶ Cloudflare Worker
-index.html / css / JS modules                         api/worker.js
-IndexedDB (in the browser)                            │
-                                                      └──HTTPS──▶ OOMOL Connector gateway
+Vercel (static frontend + serverless API)
+index.html / css / JS modules ──same-origin GET /api/*──▶ api/[...path].js
+IndexedDB (in the browser)                              │
+                                                        └──▶ lib/api.js ──HTTPS──▶ OOMOL Connector gateway
 ```
 
-The browser only calls its own Vercel domain, so no browser or network can block a cross-origin `workers.dev` request. If the site is still opened from GitHub Pages, the client automatically retries the direct Worker URL. The OOMOL API key stays in Worker secrets and is never available to visitors.
+The browser only calls its own Vercel domain, so no browser or network can block a cross-origin `workers.dev` request. The API runs as a Vercel serverless function using the shared handler in `lib/api.js`; the OOMOL key is a Vercel environment variable and is never available to visitors. If the site is still opened from GitHub Pages, the client automatically retries the optional direct Worker URL.
 
 ## Backend
 
-The Worker uses the OOMOL Connector action `unifapi.get_instagram_user` as its primary lookup, mapping the returned public fields into InstaTrack's scan format. An optional Meta Instagram Graph API path remains as a fallback if no OOMOL key is configured.
+The shared handler uses the OOMOL Connector action `unifapi.get_instagram_user` as its primary lookup, mapping the returned public fields into InstaTrack's scan format. An optional Meta Instagram Graph API path remains as a fallback if no OOMOL key is configured.
 
-Required secret:
+Required environment variable on Vercel (Project Settings → Environment Variables, for Production/Preview/Development):
 
 - `OOMOL_API_KEY` — a personal OOMOL Connector key (`api-…`), created at <https://console.oomol.com/api-key>.
 
-Optional fallback secrets:
+Optional fallback variables:
 
 - `META_ACCESS_TOKEN`
 - `IG_USER_ID`
 
-Deploy with Wrangler:
+Never put these values in the repository or in `vercel.json`.
+
+The optional Cloudflare Worker uses the same `lib/api.js` handler and can be deployed separately for the GitHub Pages fallback:
 
 ```bash
-cd api
+cd worker
 cp wrangler.toml.example wrangler.toml
 npx wrangler login
 npx wrangler secret put OOMOL_API_KEY
@@ -55,13 +57,13 @@ curl https://instrack-api.<your-subdomain>.workers.dev/health
 # {"ok":true,"configured":true,"provider":"OOMOL Connector",...}
 ```
 
-The Worker includes a best-effort in-memory limit of 15 scans per minute per IP.
+The backend includes a best-effort in-memory limit of 15 scans per minute per instance.
 
 ## Frontend deployment
 
-Deploy the repository root to Vercel. `vercel.json` rewrites `/api/*` to the Cloudflare Worker, so the frontend uses the same-origin path in `instagram-api.js` (`DEFAULT_API_BASE = '/api'`). No secrets are needed on Vercel — `OOMOL_API_KEY` stays in the Worker. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
+Deploy the repository root to Vercel: import `orstro/instrack`, set Root Directory to `.`, use no build command, and add `OOMOL_API_KEY` in Project Settings → Environment Variables. `api/[...path].js` serves `/api/health`, `/api/scan` and `/api/avatar` on the same origin, so the frontend uses `DEFAULT_API_BASE = '/api'`. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
 
-**Important:** turn off Vercel Deployment Protection (Vercel Authentication / Password Protection) for the project. While it is on, `/api/health` returns the Vercel login page instead of JSON; visitors who are not signed in see a broken app and the frontend falls back to the direct Worker, which some browsers block. The app now detects the login page and shows a specific error. After changing the setting, reopen the site in a private window and confirm `/api/health` returns JSON.
+**Important:** turn off Vercel Deployment Protection (Vercel Authentication / Password Protection) for the project. While it is on, `/api/health` returns the Vercel login page instead of JSON and visitors who are not signed in see a broken app. The app detects that page and shows a specific error. After changing the setting, reopen the site in a private window and confirm `/api/health` returns JSON with `"configured":true`.
 
 Visitors can point the app at their own Worker with the gear icon in the header. If `/api` is unavailable (for example on GitHub Pages), the client retries once against the direct Worker. "Use default backend" clears the saved URL and returns to `/api`.
 
@@ -97,7 +99,11 @@ instagram-tracker/
 ├── charts.js             Chart.js wrapper
 ├── assets/               logo, favicon and background
 ├── api/
-│   ├── worker.js         Cloudflare Worker (OOMOL lookup, Meta fallback)
+│   └── [...path].js      Vercel serverless function for /api/*
+├── lib/
+│   └── api.js            shared backend handler (OOMOL lookup, Meta fallback)
+├── worker/
+│   ├── index.js          optional Cloudflare Worker entry point
 │   └── wrangler.toml.example
 ├── tests/                Node test suite (development only)
 └── README.md
@@ -111,14 +117,14 @@ Node.js is only needed for development tests — the website itself has no build
 node --test tests/*.test.js
 ```
 
-The tests cover username validation, comparison states, response normalization, the IndexedDB save/compare/delete/clear flow, and both Worker providers (using small in-memory fakes).
+The tests cover username validation, comparison states, response normalization, the IndexedDB save/compare/delete/clear flow, the Vercel function, and both backend providers (using small in-memory fakes).
 
 ## Common errors
 
 | Message | Meaning |
 | --- | --- |
-| `API_NOT_CONFIGURED` | Worker secrets are missing. |
-| `AUTH_ERROR` | The backend credential expired or lacks access. Renew the Worker secret. |
+| `API_NOT_CONFIGURED` | `OOMOL_API_KEY` is missing from Vercel environment variables (or Worker secrets). |
+| `AUTH_ERROR` | The backend credential expired or lacks access. Renew the secret. |
 | `UNSUPPORTED_ACCOUNT` | Profile is private, age-gated, or could not be found. |
 | `RATE_LIMITED` | Too many scans in a short period. Wait a minute. |
 | `STAT_UNAVAILABLE` | The provider omitted the follower count; nothing was saved. |

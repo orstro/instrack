@@ -1,6 +1,6 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../api/worker.js';
+import worker from '../worker/index.js';
 
 const originalFetch = globalThis.fetch;
 const env = {
