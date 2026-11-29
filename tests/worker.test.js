@@ -29,6 +29,8 @@ test('health reports configuration state without exposing secrets', async () => 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.configured, false);
+  assert.deepEqual(body.missing, ['OOMOL_API_KEY', 'META_ACCESS_TOKEN', 'IG_USER_ID']);
+  assert.match(body.message, /Vercel environment variables/);
   assert.equal(JSON.stringify(body).includes('secret-token-value'), false);
 });
 
