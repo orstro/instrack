@@ -36,4 +36,6 @@ Firefox can load it temporarily from `about:debugging` → **This Firefox** → 
 
 ## API address
 
-The default API is the deployed Vercel function. You can change it in the popup to your own Worker URL if you host the backend elsewhere.
+The default API is `https://instrack.vercel.app/api/contribute`. An old saved preview URL is replaced automatically. You can change it in the popup to your own Worker URL if you host the backend elsewhere.
+
+After updating these files, click **Reload** on the extension card in `chrome://extensions` so the new popup code and host permission take effect.

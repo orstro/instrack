@@ -392,13 +392,26 @@ export async function scanAccount(username, signal) {
   return normalizeScanResponse(payload, username);
 }
 
+function contributionQuery(snapshot) {
+  const params = new URLSearchParams();
+  const add = (key, value) => {
+    if (value === null || value === undefined || value === '') return;
+    params.set(key, String(value));
+  };
+  add('username', snapshot?.username);
+  add('followers', snapshot?.followers);
+  add('following', snapshot?.following);
+  add('mediaCount', snapshot?.mediaCount);
+  add('displayName', snapshot?.displayName);
+  add('profilePictureUrl', snapshot?.profilePictureUrl);
+  return params.toString();
+}
+
 /** Share a verified snapshot so the next visitor gets it without a paid API. */
 export async function contributeSnapshot(snapshot, signal) {
-  const { response, payload } = await fetchJson('/contribute', {
-    signal,
-    method: 'POST',
-    body: snapshot,
-  });
+  // GET query params avoid Vercel's body pre-parsing and need no CORS preflight.
+  const query = contributionQuery(snapshot);
+  const { response, payload } = await fetchJson(`/contribute?${query}`, { signal });
   if (!response.ok || payload?.ok === false) {
     throw errorFromPayload(payload, response.status);
   }
@@ -406,11 +419,7 @@ export async function contributeSnapshot(snapshot, signal) {
   // Mirror to the Worker as well. When it has a KV binding, every visitor
   // benefits even though the website itself is served from Vercel.
   if (getApiBaseUrl() !== FALLBACK_API_BASE) {
-    requestJson('/contribute', FALLBACK_API_BASE, {
-      method: 'POST',
-      body: snapshot,
-      signal,
-    }).catch(() => {});
+    requestJson(`/contribute?${query}`, FALLBACK_API_BASE, { signal }).catch(() => {});
   }
 
   return {

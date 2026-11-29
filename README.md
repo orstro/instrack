@@ -71,7 +71,7 @@ Some networks block `*.workers.dev` entirely. The error banner shows the exact U
 
 ## Free browser helper
 
-Open `browser-helper.html` on the deployed site and drag the bookmarklet to the bookmarks bar. While logged into Instagram, open a public profile and click the bookmark. It reads the follower count, following count, name and profile picture that your browser can already see, then POSTs them to `/api/contribute`. No password, cookie or private data is sent.
+Open `browser-helper.html` on the deployed site and drag the bookmarklet to the bookmarks bar. While logged into Instagram, open a public profile and click the bookmark. It reads the follower count, following count, name and profile picture that your browser can already see, then sends them to `/api/contribute` as a simple GET query. No password, cookie or private data is sent.
 
 Contributed snapshots are served by `/api/scan` for seven days, so the next visitor gets a free result without a paid provider. Manual entries and successful live scans also contribute automatically. Sources are labelled "free shared snapshot" in the UI, never as a live API result.
 

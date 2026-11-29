@@ -5,6 +5,7 @@ import {
   DEFAULT_API_BASE,
   FALLBACK_API_BASE,
   checkApiStatus,
+  contributeSnapshot,
   getApiBaseUrl,
   getSharedSnapshot,
   hasExplicitApiBase,
@@ -267,6 +268,41 @@ test('shared snapshots are found before a paid scan', async () => {
       '/api/cached?username=helperuser',
       `${FALLBACK_API_BASE}/cached?username=helperuser`,
     ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('contributions use a GET query string and mirror to the Worker', async () => {
+  const originalFetch = globalThis.fetch;
+  const requested = [];
+  globalThis.fetch = async (url, init) => {
+    requested.push(url);
+    assert.equal(init.method, 'GET');
+    return new Response(JSON.stringify({
+      ok: true,
+      saved: true,
+      snapshot: {
+        ok: true,
+        username: 'helperuser',
+        followers: 321,
+        following: 45,
+        source: 'community-cache',
+        retrievedAt: '2026-11-29T12:00:00.000Z',
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  try {
+    const result = await contributeSnapshot({
+      username: 'helperuser',
+      followers: 321,
+      following: 45,
+    });
+    assert.equal(result.saved, true);
+    assert.equal(result.snapshot.followers, 321);
+    assert.equal(requested[0], '/api/contribute?username=helperuser&followers=321&following=45');
+    assert.equal(requested[1], `${FALLBACK_API_BASE}/contribute?username=helperuser&followers=321&following=45`);
   } finally {
     globalThis.fetch = originalFetch;
   }

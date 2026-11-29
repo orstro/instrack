@@ -41,7 +41,7 @@
       </ol>
 
       <p><label for="apiUrl">API address (change only if you use a custom Worker)</label>
-        <input id="apiUrl" class="helper-code" value="https://instrack-276lxeevo-theend72s-projects.vercel.app/api/contribute" spellcheck="false"></p>
+        <input id="apiUrl" class="helper-code" value="https://instrack.vercel.app/api/contribute" spellcheck="false"></p>
 
       <p><button id="copyBtn" class="button button-secondary" type="button">Copy bookmarklet</button></p>
       <p id="helperStatus" class="form-status" role="status" aria-live="polite"></p>
@@ -124,10 +124,21 @@
         '    displayName: displayName,',
         '    profilePictureUrl: /^https:\\/\\//.test(String(avatar || "")) ? avatar : null',
         '  };',
-        '  fetch(API, {',
-        '    method: "POST",',
-        '    headers: { "Content-Type": "text/plain", "Accept": "application/json" },',
-        '    body: JSON.stringify(payload)',
+        '  var params = [];',
+        '  function addParam(key, value) {',
+        '    if (value === null || value === undefined || value === "") return;',
+        '    params.push(encodeURIComponent(key) + "=" + encodeURIComponent(value));',
+        '  }',
+        '  addParam("username", payload.username);',
+        '  addParam("followers", payload.followers);',
+        '  addParam("following", payload.following);',
+        '  addParam("mediaCount", payload.mediaCount);',
+        '  addParam("displayName", payload.displayName);',
+        '  addParam("profilePictureUrl", payload.profilePictureUrl);',
+        '  var url = API + (API.indexOf("?") === -1 ? "?" : "&") + params.join("&");',
+        '  fetch(url, {',
+        '    headers: { "Accept": "application/json" },',
+        '    cache: "no-store"',
         '  }).then(function (response) { return response.json().catch(function () { return { ok: false, message: "The API returned an invalid response." }; }); })',
         '    .then(function (data) {',
         '      if (data.ok) alert("Saved @" + username + " to InstaTrack. Everyone can now scan it for free.");',

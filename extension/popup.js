@@ -1,5 +1,6 @@
 (function () {
-  var DEFAULT_API = 'https://instrack-276lxeevo-theend72s-projects.vercel.app/api/contribute';
+  var DEFAULT_API = 'https://instrack.vercel.app/api/contribute';
+  var LEGACY_API = 'https://instrack-276lxeevo-theend72s-projects.vercel.app/api/contribute';
   var STORAGE_KEY = 'instrack.extension.apiUrl';
 
   var apiInput = document.getElementById('apiUrl');
@@ -7,7 +8,8 @@
   var status = document.getElementById('status');
 
   try {
-    apiInput.value = localStorage.getItem(STORAGE_KEY) || DEFAULT_API;
+    var stored = String(localStorage.getItem(STORAGE_KEY) || '').trim().replace(/\/+$/, '');
+    apiInput.value = stored && stored !== LEGACY_API ? stored : DEFAULT_API;
   } catch (error) {
     apiInput.value = DEFAULT_API;
   }
@@ -17,8 +19,25 @@
     status.style.color = isError ? '#b91c1c' : '#15803d';
   }
 
+  // A GET with query parameters has no request body, so Vercel cannot
+  // pre-parse it and the browser needs no CORS preflight.
+  function contributionUrl(api, data) {
+    var params = [];
+    function add(name, value) {
+      if (value === null || value === undefined || value === '') return;
+      params.push(encodeURIComponent(name) + '=' + encodeURIComponent(value));
+    }
+    add('username', data.username);
+    add('followers', data.followers);
+    add('following', data.following);
+    add('mediaCount', data.mediaCount);
+    add('displayName', data.displayName);
+    add('profilePictureUrl', data.profilePictureUrl);
+    return api + (api.indexOf('?') === -1 ? '?' : '&') + params.join('&');
+  }
+
   saveBtn.addEventListener('click', async function () {
-    var api = apiInput.value.trim().replace(/\/$/, '');
+    var api = apiInput.value.trim().replace(/\/+$/, '');
     if (!/^https:\/\//i.test(api)) {
       setStatus('Use a full https:// API address.', true);
       return;
@@ -55,10 +74,10 @@
 
       setStatus('Saving @' + scraped.data.username + '…', false);
 
-      var response = await fetch(api, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain', Accept: 'application/json' },
-        body: JSON.stringify(scraped.data)
+      var response = await fetch(contributionUrl(api, scraped.data), {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store'
       });
       var payload = await response.json().catch(function () { return { ok: false, message: 'Invalid API response.' }; });
 

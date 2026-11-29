@@ -35,6 +35,7 @@ test('the Vercel function serves the same-origin health endpoint', async () => {
     assert.equal(payload.ok, true);
     assert.equal(payload.configured, true);
     assert.equal(payload.provider, 'OOMOL Connector');
+    assert.deepEqual(payload.missing, []);
   } finally {
     if (previousKey === undefined) delete process.env.OOMOL_API_KEY;
     else process.env.OOMOL_API_KEY = previousKey;
@@ -59,6 +60,27 @@ test('the Vercel function accepts bookmarklet contributions', async () => {
   assert.equal(payload.saved, true);
   assert.equal(payload.snapshot.followers, 99);
   assert.equal(payload.snapshot.source, 'community-cache');
+});
+
+test('the Vercel function accepts GET contributions from the extension', async () => {
+  const res = responseMock();
+  await handler({
+    url: '/api/contribute?username=vercelget&followers=123&following=45&displayName=Vercel%20Helper',
+    method: 'GET',
+    headers: {
+      host: 'instrack.vercel.app',
+      origin: 'chrome-extension://abcdefghijklmnop',
+    },
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['access-control-allow-origin'], 'chrome-extension://abcdefghijklmnop');
+  const payload = JSON.parse(Buffer.from(res.body).toString('utf8'));
+  assert.equal(payload.saved, true);
+  assert.equal(payload.snapshot.username, 'vercelget');
+  assert.equal(payload.snapshot.followers, 123);
+  assert.equal(payload.snapshot.following, 45);
+  assert.equal(payload.snapshot.displayName, 'Vercel Helper');
 });
 
 test('the Vercel function validates usernames before calling a provider', async () => {

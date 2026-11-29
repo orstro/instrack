@@ -149,6 +149,7 @@ test('health reports OOMOL as the active provider', async () => {
   assert.equal(response.status, 200);
   assert.equal(body.configured, true);
   assert.equal(body.provider, 'OOMOL Connector');
+  assert.deepEqual(body.missing, []);
   assert.equal(JSON.stringify(body).includes('api-test-secret'), false);
 });
 
@@ -228,6 +229,27 @@ test('OOMOL insufficient credit gets a top-up hint', async () => {
   assert.equal(response.status, 402);
   assert.equal(body.code, 'OOMOL_INSUFFICIENT_CREDIT');
   assert.match(body.hint, /console\.oomol\.com/);
+});
+
+test('browser helpers can contribute with a GET query string', async () => {
+  const avatar = 'https://scontent-iad6-1.cdninstagram.com/v/t51.2885-19/b.jpg';
+  const query = new URLSearchParams({
+    username: 'gethelper',
+    followers: '77',
+    following: '8',
+    displayName: 'GET Helper',
+    profilePictureUrl: avatar,
+  });
+  const contribution = await get(`/contribute?${query}`, oomolEnv, { 'CF-Connecting-IP': 'get-helper-ip' });
+
+  assert.equal(contribution.response.status, 200);
+  assert.equal(contribution.body.saved, true);
+  assert.equal(contribution.body.snapshot.username, 'gethelper');
+  assert.equal(contribution.body.snapshot.followers, 77);
+  assert.equal(contribution.body.snapshot.following, 8);
+  assert.equal(contribution.body.snapshot.displayName, 'GET Helper');
+  assert.equal(contribution.body.snapshot.profilePictureUrl, avatar);
+  assert.equal(contribution.body.snapshot.source, 'community-cache');
 });
 
 test('browser helper snapshots are reused by later scans', async () => {
