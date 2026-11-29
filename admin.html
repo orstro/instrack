@@ -15,7 +15,7 @@
     .admin-card h1 { margin-top: 4px; }
     .admin-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
     .admin-toolbar .spacer { flex: 1; }
-    .admin-status { color: var(--muted); font-size: .9rem; }
+    .admin-status { color: var(--muted); font-size: .9rem; margin: 12px 0 0; }
     .admin-form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
     .admin-form input { flex: 1 1 260px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border, #d1d5db); border-radius: 10px; background: var(--input-bg, #fff); color: inherit; }
     .admin-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
@@ -51,6 +51,8 @@
         <button class="button button-primary" type="submit">Unlock</button>
       </form>
 
+      <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
+
       <div id="adminPanel" hidden>
         <div class="admin-toolbar">
           <strong id="adminCount"></strong>
@@ -58,7 +60,6 @@
           <button id="refreshBtn" class="button button-secondary button-small" type="button">Refresh</button>
           <button id="logoutBtn" class="button button-ghost button-small" type="button">Log out</button>
         </div>
-        <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
         <div id="snapshotList"></div>
       </div>
     </div>
@@ -150,6 +151,8 @@
       event.preventDefault();
       var key = adminKeyInput.value.trim();
       if (!key) return;
+      adminStatus.textContent = 'Unlocking…';
+      adminStatus.style.color = '';
       sessionStorage.setItem(STORAGE_KEY, key);
       adminKeyInput.value = '';
       load();
