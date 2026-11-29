@@ -61,6 +61,8 @@ The Worker includes a best-effort in-memory limit of 15 scans per minute per IP.
 
 Deploy the repository root to Vercel. `vercel.json` rewrites `/api/*` to the Cloudflare Worker, so the frontend uses the same-origin path in `instagram-api.js` (`DEFAULT_API_BASE = '/api'`). No secrets are needed on Vercel — `OOMOL_API_KEY` stays in the Worker. GitHub Pages still works via the direct-Worker fallback in `FALLBACK_API_BASE`.
 
+**Important:** turn off Vercel Deployment Protection (Vercel Authentication / Password Protection) for the project. While it is on, `/api/health` returns the Vercel login page instead of JSON; visitors who are not signed in see a broken app and the frontend falls back to the direct Worker, which some browsers block. The app now detects the login page and shows a specific error. After changing the setting, reopen the site in a private window and confirm `/api/health` returns JSON.
+
 Visitors can point the app at their own Worker with the gear icon in the header. If `/api` is unavailable (for example on GitHub Pages), the client retries once against the direct Worker. "Use default backend" clears the saved URL and returns to `/api`.
 
 Some networks block `*.workers.dev` entirely. The error banner shows the exact URL that was tried, and the "Live lookup blocked?" panel lets visitors save numbers they read on the profile instead. Those entries are clearly labelled as manual and never presented as API results.
