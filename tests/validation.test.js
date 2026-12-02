@@ -5,6 +5,7 @@ import {
   DEFAULT_API_BASE,
   FALLBACK_API_BASE,
   checkApiStatus,
+  clearApiBaseUrl,
   contributeSnapshot,
   getApiBaseUrl,
   getSharedSnapshot,
@@ -70,26 +71,28 @@ test('a webpage at the backend URL produces a clear error', async () => {
     const status = await checkApiStatus();
     assert.equal(status.code, 'WRONG_URL');
     assert.match(status.message, /webpage/i);
-    assert.match(status.message, /Worker URL/i);
+    assert.match(status.message, /refreshing the page/i);
+    assert.doesNotMatch(status.message, /API settings|gear icon/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test('an unreachable custom Worker falls back to the default backend', async () => {
+test('an unreachable custom Worker is cleared and retried on the default backend', async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   const requested = [];
+  const storage = new Map([['instrack.apiBaseUrl', 'https://old-worker.example.com']]);
   globalThis.window = {
     localStorage: {
-      getItem: () => 'https://old-worker.example.com',
-      removeItem: () => {},
-      setItem: () => {},
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      removeItem: (key) => { storage.delete(key); },
+      setItem: (key, value) => { storage.set(key, String(value)); },
     },
   };
   globalThis.fetch = async (url) => {
-    requested.push(url);
-    if (url.startsWith('https://old-worker.example.com')) {
+    requested.push(String(url));
+    if (String(url).startsWith('https://old-worker.example.com')) {
       throw new TypeError('Failed to fetch');
     }
     return new Response(JSON.stringify({ ok: true, configured: true, provider: 'OOMOL Connector' }), {
@@ -101,9 +104,10 @@ test('an unreachable custom Worker falls back to the default backend', async () 
     const status = await checkApiStatus();
     assert.equal(status.ok, true);
     assert.equal(status.configured, true);
+    assert.equal(storage.has('instrack.apiBaseUrl'), false);
     assert.deepEqual(requested, [
       'https://old-worker.example.com/health',
-      `${FALLBACK_API_BASE}/health`,
+      `${DEFAULT_API_BASE}/health`,
     ]);
   } finally {
     globalThis.window = originalWindow;
@@ -186,15 +190,52 @@ test('a reachable custom Worker error is reported without falling back', async (
   }
 });
 
-test('network errors identify the URL that was tried', async () => {
+test('network errors give a clear, visitor-safe message', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
   try {
     const status = await checkApiStatus();
     assert.equal(status.code, 'NETWORK_ERROR');
-    assert.match(status.message, /Failed to fetch/);
-    assert.ok(status.message.includes(`${FALLBACK_API_BASE}/health`));
+    assert.match(status.message, /Could not reach the tracking backend/i);
+    assert.match(status.message, /internet connection/i);
+    assert.doesNotMatch(status.message, /API settings|gear icon/i);
   } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('stale saved backend URL is cleared and retried on the default backend', async () => {
+  const originalWindow = globalThis.window;
+  const originalFetch = globalThis.fetch;
+  const storage = new Map([['instrack.apiBaseUrl', 'https://stale.example.com']]);
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+      setItem: (key, value) => { storage.set(key, String(value)); },
+      removeItem: (key) => { storage.delete(key); },
+    },
+  };
+  const requested = [];
+  globalThis.fetch = async (url) => {
+    requested.push(String(url));
+    if (String(url).startsWith('https://stale.example.com')) {
+      throw new TypeError('Failed to fetch');
+    }
+    return new Response(JSON.stringify({ ok: true, configured: true, provider: 'OOMOL Connector', message: 'Ready.' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const status = await checkApiStatus();
+    assert.equal(status.ok, true);
+    assert.equal(status.configured, true);
+    assert.equal(storage.has('instrack.apiBaseUrl'), false);
+    assert.equal(getApiBaseUrl(), DEFAULT_API_BASE);
+    assert.ok(requested.some((url) => url.startsWith('https://stale.example.com/health')));
+    assert.ok(requested.some((url) => url === `${DEFAULT_API_BASE}/health` || url === `${FALLBACK_API_BASE}/health`));
+  } finally {
+    globalThis.window = originalWindow;
     globalThis.fetch = originalFetch;
   }
 });

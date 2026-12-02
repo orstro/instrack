@@ -23,7 +23,7 @@ import {
   getSharedSnapshot,
   parseSharedProfileFromSearch,
   validateUsername,
-} from './instagram-api.js?v=15';
+} from './instagram-api.js?v=16';
 import { destroyChart, renderFollowersChart } from './charts.js?v=15';
 
 const $ = (id) => document.getElementById(id);

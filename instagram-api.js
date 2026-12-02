@@ -160,7 +160,7 @@ async function requestJson(path, base, { signal, method = 'GET', body = null } =
       if (error?.name === 'AbortError') {
         throw new ApiError('TIMEOUT', 'The scan took too long and was cancelled.', 'Try again in a moment.');
       }
-      throw new ApiError('BAD_RESPONSE', 'The backend returned an unreadable response.', 'Check the Worker URL in API settings.', response.status);
+      throw new ApiError('BAD_RESPONSE', 'The backend returned an unreadable response.', 'Try again in a moment.', response.status);
     }
 
     let payload;
@@ -181,14 +181,14 @@ async function requestJson(path, base, { signal, method = 'GET', body = null } =
         throw new ApiError(
           'WRONG_URL',
           'That address returned a webpage, not the tracker API.',
-          'Open the gear icon and enter your Cloudflare Worker URL (https://…workers.dev). A web page cannot answer API requests.',
+          'The lookup service URL may be misconfigured. Try refreshing the page.',
           response.status,
         );
       }
       throw new ApiError(
         'BAD_RESPONSE',
         `The backend returned an invalid response (HTTP ${response.status}).`,
-        'Check the Worker URL in API settings.',
+        'Try again in a moment.',
         response.status,
       );
     }
@@ -205,7 +205,7 @@ async function requestJson(path, base, { signal, method = 'GET', body = null } =
     throw new ApiError(
       'NETWORK_ERROR',
       'Could not reach the tracking backend.',
-      `Tried ${base}${path}.${reason} Check your connection or the Worker URL in API settings.${browserHint}`,
+      `Check your internet connection and try again in a moment.${browserHint}`,
     );
   } finally {
     if (timer) clearTimeout(timer);
@@ -218,13 +218,31 @@ async function fetchJson(path, options) {
   try {
     return await requestJson(path, base, options);
   } catch (error) {
+    // A stale or invalid saved backend URL can strand visitors on an unreachable
+    // endpoint. Clear it and retry once against the default backend.
+    const recoverable = ['NETWORK_ERROR', 'TIMEOUT', 'WRONG_URL', 'BAD_RESPONSE'].includes(error?.code);
+    const hasCustomBase = base && base !== DEFAULT_API_BASE && base !== FALLBACK_API_BASE;
+    if (recoverable && hasCustomBase) {
+      clearApiBaseUrl();
+      try {
+        return await requestJson(path, DEFAULT_API_BASE, options);
+      } catch (retryError) {
+        if (retryError?.code === 'NETWORK_ERROR' || retryError?.code === 'WRONG_URL') {
+          if (DEFAULT_API_BASE !== FALLBACK_API_BASE) {
+            return requestJson(path, FALLBACK_API_BASE, options);
+          }
+        }
+        throw retryError;
+      }
+    }
+
     // On Vercel, /api is proxied to the Worker. If the site is still served
     // from GitHub Pages (or a custom URL is dead), retry once on the direct
     // Worker so the app keeps working during the hosting move. The saved URL
     // is left intact so a temporary outage is not discarded.
-    const shouldRetry = error.code === 'NETWORK_ERROR'
+    const shouldRetry = error?.code === 'NETWORK_ERROR'
       ? base !== FALLBACK_API_BASE
-      : error.code === 'WRONG_URL' && base === DEFAULT_API_BASE;
+      : error?.code === 'WRONG_URL' && base === DEFAULT_API_BASE;
     if (shouldRetry) {
       return requestJson(path, FALLBACK_API_BASE, options);
     }
